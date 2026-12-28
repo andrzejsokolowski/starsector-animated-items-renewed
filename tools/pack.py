@@ -13,4 +13,4 @@ for item,icon in ITEMS.items():
     s=np.zeros((800,800,4),'uint8')
     for i,f in enumerate(a): s[i//10*80:i//10*80+80,i%10*80:i%10*80+80]=f
     s[720:,720:]=np.asarray(Image.open(ICONS+icon+'.png').convert('RGBA'))
-    p=f'{ROOT}/graphics/animated_colony_items/{item}.png'; Image.fromarray(s).save(p,optimize=True); print(item,len(a),os.path.getsize(p)//1024,'KB')
+    p=f'{ROOT}/graphics/animated_items_renewed/{item}.png'; Image.fromarray(s).save(p,optimize=True); print(item,len(a),os.path.getsize(p)//1024,'KB')

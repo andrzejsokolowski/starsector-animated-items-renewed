@@ -26,15 +26,17 @@ def gameJars = fileTree(dir: "${starsectorPath}/starsector-core", include: '*.ja
 
 dependencies {
     compileOnly gameJars
+    // LunaLib is optional: only LunaBridge names it, and it is loaded only when LunaLib is enabled.
+    compileOnly fileTree(dir: "${starsectorPath}/mods", include: '**/jars/LunaLib.jar')
 }
 
 jar {
     destinationDirectory = file('jars')
-    archiveFileName = 'AnimatedColonyItems.jar'
+    archiveFileName = 'AnimatedItems.jar'
 }
 
-// Game classes this mod may name: none.
-def allowedGameClasses = []
+// Game classes this mod may name: the cargo cell, whose name the game keeps readable.
+def allowedGameClasses = ['com/fs/starfarer/campaign/ui/trade/CargoStackView', 'com/fs/starfarer/campaign/ui/trade/CargoItemStack']
 
 // Starsector's classloader refuses java.io, java.nio.file and java.lang.reflect to mod code, and the
 // refusal happens at class-resolution time. Catch it at build time by scanning every compiled class.
@@ -68,33 +70,33 @@ tasks.named('jar') { dependsOn tasks.named('checkNoForbiddenApis') }
 tasks.register('checkVersionMetadata') {
     doLast {
         def infoFile = file('mod_info.json')
-        def versionFile = file('animated_colony_items_renewed.version')
+        def versionFile = file('animated_items_renewed.version')
         def registrationFile = file('data/config/version/version_files.csv')
         def parser = new groovy.json.JsonSlurper()
         def info = parser.parse(infoFile, 'UTF-8')
         def remote = parser.parse(versionFile, 'UTF-8')
         def parts = ['major', 'minor', 'patch'].collect { remote.modVersion?.get(it)?.toString() }
         if (parts.any { it == null || !(it ==~ /\d+/) } || info.version != parts.join('.'))
-            throw new GradleException('mod_info.json and animated_colony_items_renewed.version must have the same numeric version')
-        def repo = 'andrzejsokolowski/starsector-animated-colony-items-renewed'
-        def masterUrl = "https://raw.githubusercontent.com/${repo}/main/animated_colony_items_renewed.version"
-        if (info.id != 'animated_colony_items_renewed' || info.name != remote.modName)
-            throw new GradleException('Update metadata must identify Animated Colony Items - Renewed')
+            throw new GradleException('mod_info.json and animated_items_renewed.version must have the same numeric version')
+        def repo = 'andrzejsokolowski/starsector-animated-items-renewed'
+        def masterUrl = "https://raw.githubusercontent.com/${repo}/main/animated_items_renewed.version"
+        if (info.id != 'animated_items_renewed' || info.name != remote.modName)
+            throw new GradleException('Update metadata must identify Animated Items - Renewed')
         if (info.updateCheckURL != masterUrl || remote.masterVersionFile != masterUrl)
             throw new GradleException('Both update URLs must point to the published version file')
-        if (remote.directDownloadURL != "https://github.com/${repo}/releases/latest/download/AnimatedColonyItems.zip")
-            throw new GradleException('The update download must point to the AnimatedColonyItems.zip release asset')
+        if (remote.directDownloadURL != "https://github.com/${repo}/releases/latest/download/AnimatedItems.zip")
+            throw new GradleException('The update download must point to the AnimatedItems.zip release asset')
         if (remote.changelogURL != "https://raw.githubusercontent.com/${repo}/main/changelog.txt")
             throw new GradleException('changelogURL must point to changelog.txt on main')
         if (info.modThreadId?.toString() != remote.modThreadId?.toString())
             throw new GradleException('mod_info.json and the .version file must name the same forum topic')
         if (info.gameVersion != remote.starsectorVersion)
             throw new GradleException('The supported Starsector versions do not match')
-        if (registrationFile.readLines('UTF-8').findAll { !it.trim().isEmpty() } != ['version file', 'animated_colony_items_renewed.version'])
-            throw new GradleException('Version Checker must register animated_colony_items_renewed.version')
+        if (registrationFile.readLines('UTF-8').findAll { !it.trim().isEmpty() } != ['version file', 'animated_items_renewed.version'])
+            throw new GradleException('Version Checker must register animated_items_renewed.version')
         if (!file('changelog.txt').getText('UTF-8').startsWith("Version ${info.version} ("))
             throw new GradleException("changelog.txt must start with Version ${info.version}")
-        logger.lifecycle("Update metadata verified for Animated Colony Items - Renewed ${info.version}")
+        logger.lifecycle("Update metadata verified for Animated Items - Renewed ${info.version}")
     }
 }
 
@@ -117,9 +119,22 @@ tasks.register('checkReleaseFiles') {
             }
         }
         if (!file('icon.png').isFile()) problems << 'icon.png is missing'
+        file('data/config/LunaSettings.csv').readLines('UTF-8').eachWithIndex { line, i ->
+            if (line.contains('%')) problems << "LunaSettings.csv line ${i + 1} contains % (crashes LunaLib)"
+        }
+        def luna = new groovy.json.JsonSlurper().parse(file('data/config/LunaSettingsConfig.json'))
+        if (!luna.containsKey('animated_items_renewed')) problems << 'LunaLib icon is not keyed by the mod id'
+        luna.each { modId, config -> if (!file(config.iconPath).isFile()) problems << "LunaLib icon missing: ${config.iconPath}" }
+        // Only LunaBridge may name LunaLib, or the mod would need it.
+        sourceSets.main.output.classesDirs.each { dir ->
+            fileTree(dir: dir, include: '**/*.class').each { f ->
+                if (f.name != 'LunaBridge.class' && new String(f.bytes, 'ISO-8859-1').contains('lunalib/'))
+                    problems << "${f.name} names LunaLib (only LunaBridge may)"
+            }
+        }
         // Every item in AnimatedIcon.java needs its sheet, and every sheet its item.
-        def items = (file('src/animatedcolonyitems/AnimatedIcon.java').getText('UTF-8') =~ /\{"([a-z_]+)", "[a-z_]+", \d+\}/).collect { it[1] }.sort()
-        def sheets = fileTree('graphics/animated_colony_items').files.collect { it.name - '.png' }.sort()
+        def items = (file('src/animateditems/AnimatedIcon.java').getText('UTF-8') =~ /\{"([a-z_]+)", "[a-z_]+", \d+\}/).collect { it[1] }.sort()
+        def sheets = fileTree('graphics/animated_items_renewed').files.collect { it.name - '.png' }.sort()
         if (items.size() != 14 || items != sheets) problems << "Items ${items} and sheets ${sheets} differ"
         if (problems) throw new GradleException("Release files are not ready:\n  " + problems.join('\n  '))
         logger.lifecycle('Release files verified')
@@ -135,8 +150,8 @@ tasks.named('check') {
 // Only what the game loads.
 def releaseFiles = copySpec {
     from(projectDir) {
-        include 'mod_info.json', 'animated_colony_items_renewed.version', 'icon.png', 'LICENSE'
-        include 'data/**', 'graphics/**', 'jars/AnimatedColonyItems.jar'
+        include 'mod_info.json', 'animated_items_renewed.version', 'icon.png', 'LICENSE'
+        include 'data/**', 'graphics/**', 'jars/AnimatedItems.jar'
     }
 }
 
@@ -144,13 +159,13 @@ def releaseFiles = copySpec {
 tasks.register('stageRelease', Sync) {
     dependsOn tasks.named('jar')
     with releaseFiles
-    into layout.projectDirectory.dir('AnimatedColonyItems')
+    into layout.projectDirectory.dir('AnimatedItems')
 }
 
 // Package directly from the source files so stale staging contents cannot enter a release.
 tasks.register('releaseZip', Zip) {
     dependsOn tasks.named('stageRelease'), tasks.named('check')
     destinationDirectory = layout.projectDirectory
-    archiveFileName = 'AnimatedColonyItems.zip'
-    into('AnimatedColonyItems') { with releaseFiles }
+    archiveFileName = 'AnimatedItems.zip'
+    into('AnimatedItems') { with releaseFiles }
 }

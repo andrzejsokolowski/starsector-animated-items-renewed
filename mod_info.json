@@ -1,13 +1,13 @@
 {
-  "id": "animated_colony_items_renewed",
-  "name": "Animated Colony Items - Renewed",
+  "id": "animated_items_renewed",
+  "name": "Animated Items - Renewed",
   "author": "Oddisz",
   "utility": "true",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The icons of all 14 colony items move: the spool winds, the bore drills, the embryo's heart beats.",
   "gameVersion": "0.98.5a-RC10",
-  "jars": ["jars/AnimatedColonyItems.jar"],
-  "modPlugin": "animatedcolonyitems.AnimatedColonyItemsModPlugin",
-  "updateCheckURL": "https://raw.githubusercontent.com/andrzejsokolowski/starsector-animated-colony-items-renewed/main/animated_colony_items_renewed.version",
+  "jars": ["jars/AnimatedItems.jar"],
+  "modPlugin": "animateditems.AnimatedItemsModPlugin",
+  "updateCheckURL": "https://raw.githubusercontent.com/andrzejsokolowski/starsector-animated-items-renewed/main/animated_items_renewed.version",
   "dependencies": []
 }

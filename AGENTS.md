@@ -1,11 +1,11 @@
-# Animated Colony Items - Renewed
+# Animated Items - Renewed
 
 These instructions apply to this repository, including when it is opened without the parent mod workspace.
 The workspace `AGENTS.md` one folder up still governs releases, packaging, Git identity and communication.
 
 ## Venolio
 
-Tasks, history and test lists: the **Animated Colony Items - Renewed board** in the author's Venolio app (space
+Tasks, history and test lists: the **Animated Items - Renewed board** in the author's Venolio app (space
 Local files, page Starsector mods), database `3d95ac39-b876-4fac-a143-4e328cc01508`, prefix ACI. Videos for grading:
 database `aef2d620-1e01-4426-8f85-4bea10c0eb1a`, one record per item. The Venolio tools (`mcp__venolio__*`) are
 deferred: load them with ToolSearch first.
@@ -18,12 +18,20 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 ## How it works
 
 - `tools/*.py` paint 72 or 96 frames of 80x80 per item over the game's icon (24 frames a second, seamless loops) into
-  `build/frames`; `tools/pack.py` packs them as 800x800 sheets in `graphics/animated_colony_items`. The last cell of a
+  `build/frames`; `tools/pack.py` packs them as 800x800 sheets in `graphics/animated_items_renewed`. The last cell of a
   sheet is the game's own icon.
 - `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
   about half a second at the first campaign start of a session, 34 MB of memory.
-- `IconPlayer`, a transient script that also runs while paused, puts the next frame into the game's icon texture with
-  glTexSubImage2D. Everything that draws the icon moves with it. All 14 cost about 0.07 ms a step.
+- `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
+  frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. All 14 cost
+  about 0.07 ms a step.
+- LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
+  for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the
+  Codex is on its own layer (`getOverlayPanelForCodex`); pop-ups, buttons and tables hold parts that are not among
+  their children (`getInnerPanel`, `getPanel`, `getRows`); parts can stick out of their container, only scrolling lists
+  clip; the page behind the open one stays in place with its fader at 0. If the search fails, it logs once and all
+  icons move.
+- One texture per icon: hovering one copy moves every copy of that item on the screen.
 - An icon another mod replaced (other path, size or picture) is left alone.
 - An item added here needs its row in `AnimatedIcon.ITEMS`, its row in `tools/pack.py` and its sheet. The build checks
   that rows and sheets agree.

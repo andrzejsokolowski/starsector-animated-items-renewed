@@ -1,4 +1,4 @@
-# Animated Colony Items - Renewed
+# Animated Items - Renewed
 
 A Starsector mod. The icons of all 14 colony items of the base game move, in cargo and in colonies.
 
@@ -21,7 +21,10 @@ A Starsector mod. The icons of all 14 colony items of the base game move, in car
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 
-Needs Starsector 0.98.5a. No other mods needed. Can be added to or removed from a running campaign.
+With LunaLib, the setting "Only animate on hover" (off by default) keeps icons still until the mouse is on the item, or
+on the building it is installed in.
+
+Needs Starsector 0.98.5a. LunaLib is optional. Can be added to or removed from a running campaign.
 
 ## Building
 
@@ -33,7 +36,7 @@ Python with numpy and Pillow paints the frames from the game's own icons, then p
     python tools/pack.py
 
 `./gradlew releaseZip` builds against the game set in `gradle.properties` (`starsectorPath`), runs the checks and
-writes `AnimatedColonyItems.zip`.
+writes `AnimatedItems.zip`.
 
 ## License
 

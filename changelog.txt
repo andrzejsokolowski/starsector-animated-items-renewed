@@ -1,2 +1,6 @@
+Version 0.2.0 (2026-12-29)
+- The mod is now called Animated Items - Renewed (was Animated Colony Items - Renewed).
+- New LunaLib setting "Only animate on hover" (off by default): icons stand still until the mouse is on them. LunaLib is optional.
+
 Version 0.1.0 (2026-12-28)
 - The icons of all 14 colony items of the base game move, in cargo and in colonies.

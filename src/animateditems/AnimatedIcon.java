@@ -1,4 +1,4 @@
-package animatedcolonyitems;
+package animateditems;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
@@ -43,12 +43,20 @@ final class AnimatedIcon {
     /** Read once per game start: textures live as long as the game does. */
     private static List<AnimatedIcon> loaded;
 
+    /** The game's icon file, as cargo stacks and buildings name it. */
+    final String path;
     private final int texture;
     private final ByteBuffer[] frames;
+    private final ByteBuffer original;
+    /** The step the mouse came onto the icon, or -1 while the original picture shows. */
+    private long startStep = -1;
+    private boolean resting = true;
 
-    private AnimatedIcon(int texture, ByteBuffer[] frames) {
+    private AnimatedIcon(String path, int texture, ByteBuffer[] frames, ByteBuffer original) {
+        this.path = path;
         this.texture = texture;
         this.frames = frames;
+        this.original = original;
     }
 
     static List<AnimatedIcon> all() {
@@ -61,10 +69,10 @@ final class AnimatedIcon {
                 AnimatedIcon icon = load(id, "graphics/icons/cargo/" + item[1] + ".png", (Integer) item[2]);
                 if (icon != null) loaded.add(icon);
             } catch (Exception e) {
-                LOG.error("Animated Colony Items: " + id + " stays still", e);
+                LOG.error("Animated Items - Renewed: " + id + " stays still", e);
             }
         }
-        LOG.info("Animated Colony Items: " + loaded.size() + " of " + ITEMS.length + " icons move, read in "
+        LOG.info("Animated Items - Renewed: " + loaded.size() + " of " + ITEMS.length + " icons move, read in "
                 + (System.nanoTime() - start) / 1000000 + " ms");
         return loaded;
     }
@@ -75,19 +83,20 @@ final class AnimatedIcon {
         SpriteAPI icon = Global.getSettings().getSprite(iconPath);
         if (Math.round(icon.getWidth()) != SIZE || Math.round(icon.getHeight()) != SIZE) return replaced(id);
 
-        String sheetPath = "graphics/animated_colony_items/" + id + ".png";
+        String sheetPath = "graphics/animated_items_renewed/" + id + ".png";
         Global.getSettings().loadTexture(sheetPath);
         Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
-        if (!sameIcon(new Pixels(icon).cell(0, 0), cell(sheet, ORIGINAL))) return replaced(id);
+        ByteBuffer original = cell(sheet, ORIGINAL);
+        if (!sameIcon(new Pixels(icon).cell(0, 0), original)) return replaced(id);
 
         ByteBuffer[] frames = new ByteBuffer[count];
         for (int i = 0; i < count; i++) frames[i] = cell(sheet, i);
         Global.getSettings().unloadTexture(sheetPath);
-        return new AnimatedIcon(icon.getTextureId(), frames);
+        return new AnimatedIcon(iconPath, icon.getTextureId(), frames, original);
     }
 
     private static AnimatedIcon replaced(String id) {
-        LOG.info("Animated Colony Items: another mod changed the icon of " + id + ", it stays as it is");
+        LOG.info("Animated Items - Renewed: another mod changed the icon of " + id + ", it stays as it is");
         return null;
     }
 
@@ -109,10 +118,31 @@ final class AnimatedIcon {
         return difference < 6L * BYTES;
     }
 
+    /** Always moving. */
     void show(long step) {
+        startStep = -1;
+        put(frames[(int) (step % frames.length)]);
+        resting = false;
+    }
+
+    /** Moving because the mouse is on it: begins with the first frame. */
+    void showFromStart(long step) {
+        if (startStep < 0) startStep = step;
+        put(frames[(int) ((step - startStep) % frames.length)]);
+        resting = false;
+    }
+
+    /** The game's own still picture. */
+    void rest() {
+        startStep = -1;
+        if (resting) return;
+        put(original);
+        resting = true;
+    }
+
+    private void put(ByteBuffer pixels) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE,
-                frames[(int) (step % frames.length)]);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
     }
 
     /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). */

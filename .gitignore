@@ -13,8 +13,8 @@ build/
 /jars/
 
 # Staging folder and release archive, made by `gradlew releaseZip`.
-# Root-anchored: an unanchored rule would also hide src/animatedcolonyitems/ on case-insensitive Windows.
-/AnimatedColonyItems/
-/AnimatedColonyItems.zip
-/AnimatedColonyItems-*.zip
+# Root-anchored: an unanchored rule would also hide src/animateditems/ on case-insensitive Windows.
+/AnimatedItems/
+/AnimatedItems.zip
+/AnimatedItems-*.zip
 __pycache__/
