@@ -1,0 +1,270 @@
+"""Paints the animation frames of 12 colony items over the game's own 80x80 icons.
+
+    python tools/animate.py [item ids...]     frames go to build/frames/<item>.npy, a preview to build/preview/<item>.png
+
+Rule: move what the icon already shows (light, liquid, rotors), add no new objects. Every loop is seamless.
+"""
+import os, sys
+import numpy as np
+from PIL import Image
+ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ICONS='D:/Games/StarSector0985/starsector-core/graphics/icons/cargo/'
+N=96; TAU=2*np.pi
+Y,X=np.mgrid[0:80,0:80].astype(float)
+s1=lambda v:v*v*(3-2*v)
+smooth=lambda a,b,v:s1(np.clip((v-a)/(b-a),0,1))
+bump=lambda p,w:np.exp(-(((p+.5)%1-.5)/w)**2)              # a soft pulse each time p passes a whole number
+wave=lambda T,n=1,ph=0.:.5+.5*np.sin(TAU*(n*T+ph))
+def box(x0,y0,x1,y1): return ((X>=x0)&(X<x1)&(Y>=y0)&(Y<y1)).astype(float)
+def blob(cx,cy,r,soft=1.,asp=1.,tilt=0.):                    # soft ellipse, rx=r, ry=r*asp
+    a=np.hypot(*local(cx,cy,asp,tilt)); return 1-smooth(r-soft,r+soft,a)
+def local(cx,cy,asp=1.,tilt=0.):
+    c,s=np.cos(tilt),np.sin(tilt); dx,dy=X-cx,Y-cy; return dx*c+dy*s,(-dx*s+dy*c)/asp
+def load(n): return np.asarray(Image.open(ICONS+n+'.png').convert('RGBA')).astype(float)
+def blur(a,r):
+    n=int(3*r)+1; k=np.exp(-.5*(np.arange(-n,n+1)/r)**2); k/=k.sum()
+    p=np.pad(a,n,mode='edge'); p=np.apply_along_axis(lambda v:np.convolve(v,k,'valid'),0,p); return np.apply_along_axis(lambda v:np.convolve(v,k,'valid'),1,p)
+def flow(seed,scale,vx=0.,vy=0.,comps=9,churn=1):
+    """Looping noise (about -1..1) that drifts by (vx,vy) px per loop and changes shape on the way."""
+    r=np.random.default_rng(seed); an=r.uniform(0,TAU,comps); k=TAU/(scale*r.uniform(.7,1.5,comps)); kx,ky=k*np.cos(an),k*np.sin(an)
+    n=np.round((kx*vx+ky*vy)/TAU)+r.integers(-churn,churn+1,comps); ph=r.uniform(0,TAU,comps)
+    return lambda T:sum(np.sin(kx[i]*X+ky[i]*Y-TAU*n[i]*T+ph[i]) for i in range(comps))/np.sqrt(comps)*1.1
+def sample(a,x,y):
+    x=np.clip(x,0,78.999); y=np.clip(y,0,78.999); i=x.astype(int); j=y.astype(int); f=(x-i)[...,None]; g=(y-j)[...,None]
+    return (a[j,i]*(1-f)+a[j,i+1]*f)*(1-g)+(a[j+1,i]*(1-f)+a[j+1,i+1]*f)*g
+def warp(a,dx,dy):
+    p=np.concatenate([a[...,:3]*a[...,3:]/255,a[...,3:]],-1); q=sample(p,X-dx,Y-dy); return np.concatenate([q[...,:3]*255/np.maximum(q[...,3:],1e-3),q[...,3:]],-1)
+def light(o,m,col,amt=1.): o[...,:3]+=np.asarray(col,float)*(m*amt)[...,None]
+def gain(o,m,k,fade=(1,1,1)):
+    k=np.broadcast_to(np.asarray(k,float),(80,80)); lo=np.minimum(np.maximum(k,.02),1); hi=np.maximum(k,1)
+    for c in range(3): o[...,c]*=1+m*(lo**fade[c]*hi-1)
+def spin(o,src,cx,cy,r0,r1,T,turns=1,asp=1.,tilt=0.,soft=.7,keep=3.5,punch=1.):
+    """Turns the painted detail between r0 and r1; the painted light stays where it is."""
+    lum=src[...,:3].mean(-1); wt=(src[...,3]>150)+1e-3; bl=lambda v:blur(v*wt,keep)/blur(wt,keep)
+    base=np.stack([bl(src[...,i]) for i in range(3)],-1); ratio=lum/np.maximum(bl(lum),8)   # detail as light and dark only, so colours never invert
+    u,v=local(cx,cy,asp,tilt); r=np.hypot(u,v); a=np.arctan2(v,u)-TAU*turns*T; u2,v2=r*np.cos(a),r*np.sin(a)*asp
+    c,s=np.cos(tilt),np.sin(tilt); d=sample(ratio[...,None],cx+u2*c-v2*s,cy+u2*s+v2*c)
+    m=(smooth(r0-soft,r0+soft,r) if r0>0 else 1.)*(1-smooth(r1-soft,r1+soft,r)); m=m[...,None]
+    o[...,:3]=o[...,:3]*(1-m)+base*np.clip(1+(d-1)*punch,.08,2.4)*m
+def ang(cx,cy,asp=1.,tilt=0.):
+    u,v=local(cx,cy,asp,tilt); return np.arctan2(v,u)/TAU,np.hypot(u,v)
+def hue(s):                                                 # redness, greenness, blueness: how far a channel stands out
+    R,G,B=s[...,0],s[...,1],s[...,2]; return R-(G+B)/2,G-(R+B)/2,B-(R+G)/2
+L=lambda s:s[...,:3].mean(-1)
+def specks(o,mask,pts,col,size=.55):
+    for x,y,b in pts:
+        m=np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/(2*size*size))*b*mask; o[...,:3]=o[...,:3]*(1-m[...,None])+np.asarray(col,float)*m[...,None]
+
+def corrupted_nanoforge():
+    s=load('nanoforge_corrupted'); r,g,b=hue(s); A=s[...,3]>150; lum=L(s)
+    glow=np.clip((s[...,0]-np.minimum(s[...,1],s[...,2])*.75-45)/70,0,1)*A*(X<63)*(Y>16); glow*=1-box(0,64,13,80)
+    dist=np.where(X<40,Y-18+np.clip(24-X,0,40)*.9,28+X-34)
+    rng=np.random.default_rng(5); off=rng.random(200); spd=rng.integers(2,6,200); lane=np.where((X>=22)&(X<42)&(Y<58),X,100+Y).astype(int)
+    jam=flow(8,17,0,30,churn=2)
+    drop=[(.18,.030),(.235,.018),(.61,.040),(.68,.016)]
+    def f(T):
+        o=s.copy(); w=bump(dist/30-3*T,.17); gr=bump(dist/11-spd[lane]*T+off[lane],.14)
+        fail=sum(np.exp(-((T-a)/d)**2) for a,d in drop); fail=np.clip(fail,0,1)
+        k=.55+.60*w+.45*gr+.22*jam(T); k=k*(1-.62*fail)
+        gain(o,glow,np.clip(k,.2,1.7),(.8,1.7,1.5)); light(o,glow*np.clip(k-1.05,0,1),(150,95,80))
+        spark=np.exp(-((T-.255)/.012)**2)+np.exp(-((T-.70)/.012)**2)
+        light(o,glow*np.exp(-((X-33)**2+(Y-44)**2)/260),(255,150,130),.55*spark); return o
+    return s,f
+
+def synchrotron():
+    s=load('synchrotron_core'); r,g,b=hue(s); pink=np.clip((np.minimum(s[...,0],s[...,2]+40)-s[...,1]-14)/70,0,1)*(s[...,3]>200)
+    E=[(40,23.5,7.5),(63,34,6.5),(42.5,47.5,11.5)]; M=[blob(x,y,rr+2.5,2.5) for x,y,rr in E]
+    win=box(45,6,67,19)*np.clip((s[...,0]-s[...,1]-20)/60,0,1); leds=box(71,37,75,50)*np.clip(r/70,0,1)
+    gold=np.clip((np.minimum(s[...,0],s[...,1])-s[...,2]-35)/60,0,1)*box(48,18,60,40)
+    a,rad=ang(42.5,47.5)
+    def f(T):
+        o=s.copy(); spin(o,s,42.5,47.5,0,6.3,T,2,keep=6)
+        for i,m in enumerate(M):
+            p=bump(3*T-i/3,.16); core=blob(E[i][0],E[i][1],E[i][2]*.55,2)
+            gain(o,m*np.clip(pink+core,0,1),.66+.55*p,(.25,1.7,.7)); light(o,m*pink,(150,60,110),.75*p)
+        ring=bump((rad-6)/9-3*T,.16)*(rad>6)*M[2]; light(o,ring*(.35+pink),(140,90,125),.7)
+        arc=bump(a-3*T,.09)*np.exp(-((rad-8.5)/1.8)**2); light(o,arc,(255,235,250),.8)
+        k=.5+.9*bump(Y/7+4*T+X/40,.22); gain(o,win,k,(.8,1.2,.8)); light(o,win*np.clip(k-1,0,1),(160,40,120))
+        light(o,gold*bump((Y-18)/22-3*T,.13),(120,110,60),.9)
+        gain(o,leds,.35+1.1*bump((Y-37)/13-3*T,.22)); return o
+    return s,f
+
+def orbital_fusion_lamp():
+    s=load('fusion_lamp'); r,g,b=hue(s); lamp=np.clip((s[...,0]-s[...,2]*.55-70)/60,0,1)*(Y<50)*(s[...,3]>60)
+    lamp=np.maximum(lamp,(L(s)>200)*(Y<43.)); lamp=blur(lamp,.6)*(s[...,3]>60)
+    hot=lamp*np.clip((L(s)-105)/90,0,1); deep=lamp*(1-np.clip((L(s)-60)/90,0,1)); inner=lamp*blur(hot,1.5)
+    wx=flow(1,15,9,-3); wy=flow(2,13,-6,4); n1=flow(3,26,30,-11); n2=flow(4,13,-16,6,churn=2); ed=lamp*np.clip(1-hot,0,1)
+    rim=np.clip(b/60,0,1)*(Y>24)
+    halo=(s[...,3]<150)*(Y<30)
+    def f(T):
+        o=s.copy()
+        n=n1(T)*.6+n2(T)*.45; br=.5*wave(T,1)+.5*wave(T,2,.2)
+        o[...,1]-=hot*np.clip(-n,0,1)*34; o[...,2]-=hot*np.clip(-n,0,1)*62; light(o,hot*np.clip(n-.1,0,1),(40,45,60))
+        k=.78+.34*br+.24*n1(T); gain(o,np.clip(ed+deep*.6,0,1),np.clip(k,.4,1.5)); light(o,ed*np.clip(k-.95,0,1),(110,60,25))
+        light(o,rim,(20,25,45),br*.8-.3); o[...,3]*=1-halo*.55*(1-br); return o
+    return s,f
+
+def coronal_portal():
+    s=load('hypershunt_tap'); r,g,b=hue(s); lum=L(s); warm=np.clip((s[...,0]-s[...,2]*.85-30)/70,0,1)*(s[...,3]>150)
+    cx,cy=43.5,41.; a,rad=ang(cx,cy); port=warm*blob(42,41,13.5,2.5,1.05); coil=box(20,13,41,34)*np.clip((lum-95)/70,0,1)*(X-Y*.5>8)
+    edge=warm*np.clip((lum-120)/70,0,1)*(1-blob(42,41,13,2)); bolts=np.clip((lum-110)/70,0,1)*(box(9,3,28,26))*warm; steel=box(15,28,21,52)*np.clip((lum-120)/80,0,1)
+    dc=np.hypot(X-cx,Y-cy); n=flow(6,9,0,0,churn=2)
+    def f(T):
+        o=s.copy(); ray=bump(rad/11+3*T+.10*np.sin(TAU*a*5),.17); st=bump(a*16+T*2+np.sin(rad*.5)*.1,.22)
+        k=.60+.55*ray+.28*st+.16*n(T); gain(o,port,k); light(o,port*np.clip(k-.9,0,1),(120,85,70))
+        core=blob(cx-1,cy-1,4,3.5); light(o,core*warm,(120,110,90),.35+.5*wave(T,3))
+        p=bump(dc/24+3*T-.1,.15); light(o,coil*p,(190,120,100),.75); gain(o,coil,.72+.35*p)
+        light(o,edge*bump(dc/24+3*T,.16),(130,95,45),.8); gain(o,edge,.8+.25*bump(dc/24+3*T,.2))
+        light(o,bolts*bump(3*T+.35,.14),(130,110,60),.8); light(o,steel*bump(Y/26+3*T,.14),(60,80,130),.7); return o
+    return s,f
+
+def mantle_bore():
+    s=load('terraforming_bore'); c=(22.,54.); lum=L(s)
+    arm=np.clip((lum-60)/80,0,1)*(X+Y*.0>28)*(s[...,3]>200)
+    side=[(X-24)*.80-(Y-54)*.60,(X-24)*.60+(Y-54)*.80]      # along the machine, across it
+    warm=np.clip((s[...,0]-s[...,2]-40)/70,0,1)*(s[...,3]>200)
+    grit=np.random.default_rng(4); G=[(grit.uniform(-2.6,.9),grit.random(),grit.uniform(.6,1)) for _ in range(9)]
+    def f(T):
+        o=s.copy(); spin(o,s,*c,9.6,17.5,T,-1,keep=3.,punch=1.05); spin(o,s,*c,0,9.8,T,2,keep=3.2,punch=1.1)
+        o2=o
+        a,rad=ang(*c); hot=np.exp(-((rad-9.8)/1.6)**2)*bump(a*3-3*T,.16)+np.exp(-((rad-17.5)/1.4)**2)*bump(a*4+4*T,.10)*.7
+        light(o2,hot*(s[...,3]>200),(180,110,45),.75); light(o2,warm*bump(side[0]/40-2*T,.18),(70,30,5),.8); return o2
+    return s,f
+
+def catalytic_core():
+    s=load('catalytic_core'); r,g,b=hue(s); melt=np.clip((s[...,0]-s[...,2]*.75-60)/70,0,1)*box(8,38,38,60); lum=L(s)
+    cyan=np.clip((np.minimum(s[...,1],s[...,2])-s[...,0]-25)/70,0,1); scr=box(23,15,39,25); bar=cyan*box(40,22,60,25); tube=cyan*box(60,47,64,58)
+    bulbs=[(36.2,40.5),(41,38.5),(47,39),(51.5,38.5)]; lamp=np.clip((np.minimum(s[...,1],s[...,2])-s[...,0]*.75-15)/60,0,1)*box(34,35,54,44)
+    n1=flow(3,9,3,-14,churn=2); n2=flow(4,5,-2,-20,churn=2); dark=np.array([24.,38.,48.]); prof=[21,20,21,19.5,21,20.5,16.5,18,21.5,20,21,20.5,21.5,20,21]
+    def f(T):
+        o=s.copy(); n=.6*n1(T)+.5*n2(T); br=wave(T,2)
+        gain(o,melt,np.clip(.86+.34*n+.12*br,.45,1.5),(.35,1.2,1.7)); light(o,melt*np.clip(n,0,1),(60,75,45),.9); light(o,melt*(lum<130),(70,22,0),.55*br)
+        m=scr*cyan; o[...,:3]=o[...,:3]*(1-m[...,None])+(dark+(s[...,:3]-dark)*.35)*m[...,None]
+        for x in range(24,38):
+            h=prof[int((x-24+T*15*2)%15)]; col=np.clip(1-np.abs(Y-h)*.75,0,1)*(X==x); fill=((Y>h)&(Y<23))*(X==x)*.34
+            m=np.clip(col+fill,0,1)*scr*(Y>16); o[...,:3]=o[...,:3]*(1-m[...,None])+np.array([105,240,255.])*m[...,None]
+        gain(o,bar,.45+1.0*bump((X-40)/20-2*T,.24)); gain(o,tube,.45+1.0*bump((Y-47)/11+2*T,.24))
+        for i,(x,y) in enumerate(bulbs):
+            p=bump(2*T-i/4,.13); m=lamp*blob(x,y,2.6,1.3); gain(o,m,.45+.75*p); light(o,m,(90,150,165),.7*p)
+        return o
+    return s,f
+
+def soil_nanites():
+    s=load('soil_nanites'); lum=L(s); R,G,B=s[...,0],s[...,1],s[...,2]; goo=np.clip((np.minimum(G,R*1.3)-B-45)/70,0,1)*(Y<55)*(X>13)*(X<73)
+    blue=np.clip((B-R-25)/60,0,1)*box(46,20,66,43); led=np.clip((G-np.maximum(R,B)-60)/80,0,1); noz=np.clip((lum-95)/70,0,1)*box(22,59,62,72); tube=box(30,26,38,43)*np.clip((lum-150)/70,0,1)
+    n1=flow(2,17,5,-18); wx=flow(9,16,0,-10); wy=flow(10,16,6,-8); rng=np.random.default_rng(12)
+    P=[(rng.uniform(16,72),rng.uniform(8,54),rng.uniform(.3,1),rng.uniform(3,7),rng.integers(1,4),rng.random(),rng.integers(2,5)) for _ in range(46)]
+    inside=blur(goo,.8)*goo
+    def f(T):
+        d=warp(s,.45*wx(T),.45*wy(T)); m=(inside*.7)[...,None]; o=s.copy(); o[...,:3]=s[...,:3]*(1-m)+d[...,:3]*m
+        k=.98+.10*n1(T); gain(o,goo,k); light(o,goo*np.clip(n1(T)-.2,0,1),(30,45,5),.9)
+        pts=[]
+        for x,y,b,a,nn,ph,bl in P:
+            yy=(y-8-47*nn*T/ (1 if nn==1 else 1))%47+8 if nn==1 else y+a*.8*np.sin(TAU*(nn*T+ph))
+            pts.append((x+a*np.sin(TAU*(T*(1 if nn==1 else nn-1)+ph)),yy,b*(.35+.65*wave(T,bl,ph))*smooth(8,12,yy)*(1-smooth(50,55,yy))))
+        specks(o,goo,pts,(255,255,225),.62)
+        light(o,tube*bump((Y-26)/17+2*T,.18),(40,50,90),.8); light(o,blue*bump((Y-20)/23+2*T,.2),(50,80,120),.55)
+        gain(o,led,.35+.9*bump(2*T+X/16+Y/30,.25)); p=wave(T,2); gain(o,noz,.62+.55*p); light(o,noz,(30,75,60),.55*p); return o
+    return s,f
+
+def biofactory_embryo():
+    s=load('biofactory_embryo'); r,g,b=hue(s); lum=L(s); tank=box(9,18,56,62); side=box(61,24,71,64)*np.clip(r/70,0,1); red=np.clip(r/80,0,1)*tank
+    body=np.clip(blob(27,40,11,2.5,1.05)+blob(45,41,11.5,2.5,1.15)+blob(37,50,14,3,.7),0,1)*tank; led=box(17,64,29,67)*np.clip((lum-40)/50,0,1)
+    n1=flow(5,12,3,-16); n2=flow(6,10,0,-24,churn=2); gl=np.clip((lum-150)/70,0,1)*tank
+    rng=np.random.default_rng(3); BB=[(rng.uniform(12,17),rng.random(),rng.uniform(.4,.9),rng.integers(1,3)) for _ in range(5)]+[(rng.uniform(50,54),rng.random(),.7,1) for _ in range(2)]
+    def beat(T): t=(2*T)%1; return np.exp(-((t-.12)/.055)**2)+.62*np.exp(-((t-.32)/.075)**2)
+    def f(T):
+        h=beat(T); k=.055*h; m=blur(body,1.2)
+        sway=.8*np.sin(TAU*T); d=warp(s,(X-36)*k*m+sway*m*(Y-30)/22,(Y-41)*k*m+.5*np.cos(TAU*T)*m); o=s.copy(); mt=(tank*(1-gl*.9))[...,None]; o[...,:3]=s[...,:3]*(1-mt)+d[...,:3]*mt
+        gain(o,red,.80+.10*n1(T)+.34*h); light(o,red*(1-m*.4),(48,14,6),h); light(o,body*np.exp(-((X-37)**2+(Y-40)**2)/75),(170,45,20),.55*h)
+        pts=[(x+.7*np.sin(TAU*(2*T+p)),60-(38*((nn*T+p)%1)),b*np.sin(np.pi*((nn*T+p)%1))**.5) for x,p,b,nn in BB]; specks(o,tank,pts,(255,190,180),.7)
+        q=n2(T); gain(o,side,.90+.28*q); light(o,side*np.clip(q,0,1),(55,60,10),.8)
+        for i,x in enumerate((18.5,22.5,26.)): gain(o,led*box(x-2,63,x+2,68),.3+1.0*bump(2*T-i*.12,.13))
+        return o
+    return s,f
+
+def plasma_dynamo():
+    s=load('plasma_dynamo'); r,g,b=hue(s); lum=L(s); a,rad=ang(40.,25.5,.66); top=(rad<33.5)*1.; hub=blob(40,31,17.5,1.5,.62)
+    coil=(1-hub)*(rad<30)*np.clip((lum-75)/60,0,1); lipm=np.exp(-((rad-32.5)/2.6)**2)*(s[...,3]>150)
+    low=(rad>34)*(Y>38)*(s[...,3]>150); wind=low*np.clip((lum-55)/70,0,1); blue=np.clip((b-22)/60,0,1)*low; gold=np.clip((s[...,0]-s[...,2]-22)/50,0,1)*hub; hot=blob(47,35,6.5,3,.75)
+    u=(X-40)/33.
+    lamps=[(28,6),(40.5,4.5),(54,7),(63.5,10.5),(72.5,16.5),(74.5,27),(3.5,24.5),(17,7.5)]; order=np.argsort([np.arctan2((y-25)/.66,x-40) for x,y in lamps])
+    n=flow(3,8,14,0,churn=2)
+    def f(T):
+        o=s.copy(); spin(o,s,40.5,29.5,0,8.5,T,1,asp=.62,keep=3)
+        spin(o,s,40.5,30.5,8.8,16.5,T,-1,asp=.62,keep=4,punch=.9)
+        c=bump(a*2-2*T+rad/90,.10)+.45*bump(a*2-2*T+.06+rad/90,.2); gain(o,coil,.78+.25*c); light(o,coil*c,(95,135,235),.85); light(o,lipm*c,(60,95,190),.65)
+        w=bump(u*.9-2*T+Y/70,.13); gain(o,wind,.80+.3*w); light(o,wind*w,(70,105,235),.9); light(o,low*blue,(40,60,190),.35*wave(T,2)+.18*n(T))
+        k=.5+.5*np.clip(n(T)*.6+wave(T,3)*.7,0,1); gain(o,np.clip(gold+hot,0,1),.66+.55*k); light(o,hot*hub,(120,90,40),.75*k)
+        for i,q in enumerate(order):
+            x,y=lamps[q]; light(o,blob(x+.5,y+.5,2.3,1.2)*(s[...,3]>60),(150,200,220),.9*bump(2*T-i/8,.08))
+        return o
+    return s,f
+
+def cryoarithmetic_engine():
+    s=load('cryoarithmetic_engine'); r,g,b=hue(s); lum=L(s); al=s[...,3]; mist=np.clip((215-al)/60,0,1)*(al>2); ice=np.clip((b-12)/45,0,1)*(al>200); frost=np.clip((lum-178)/50,0,1)*(al>200)
+    line=np.clip((np.minimum(s[...,1],s[...,2])-s[...,0]*.9-18)/50,0,1)*np.clip((lum-120)/60,0,1)*(al>150)
+    n1=flow(2,19,16,-22); n2=flow(7,10,-12,-26,churn=2); cx,cy=40,40; dc=np.hypot(X-cx,Y-cy); rng=np.random.default_rng(9)
+    fy,fx=np.nonzero(frost>.75); I=rng.choice(len(fx),16,replace=False); G=[(fx[i]+.5,fy[i]+.5,rng.random(),rng.integers(1,3)) for i in I]
+    F=[(60.,49.5,4.6,1.05),(58.8,63.3,4.4,1.25),(49.,11.8,5.6,.95)]; ringm=np.exp(-((np.hypot(X-68.3,(Y-57.5)/1.7)-2.9)/1.3)**2)*(al>150)
+    def f(T):
+        o=s.copy()
+        for x,y,rr,asp in F: spin(o,s,x,y,0,rr,T,3,asp=asp,keep=4,punch=1.1)
+        cold=bump(dc/46-2*T,.17); gain(o,ice,.86+.20*cold+.08*n1(T)); light(o,ice*cold,(18,45,85),.75); light(o,line*bump((X*.4+Y)/34-2*T,.14),(90,140,165),.95); light(o,frost*cold,(30,40,50),.6)
+        light(o,ringm,(60,120,180),.7*wave(T,2)); q=.5*n1(T)+.5*n2(T); fog=np.clip(.62+.85*q,.05,1.75); o[...,3]=np.where(mist>0,al*(1-mist)+np.clip(al*fog,0,235)*mist,al); light(o,mist,(25,45,70),.5+.5*q)
+        for x,y,ph,nn in G:
+            p=bump(nn*T+ph,.06); m=np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/.7)+.65*(np.exp(-((X+.5-x)/2.1)**2-((Y+.5-y)/.45)**2)+np.exp(-((X+.5-x)/.45)**2-((Y+.5-y)/2.1)**2)); light(o,m*(al>120),(190,225,255),p)
+        return o
+    return s,f
+
+def drone_replicator():
+    s=load('combat_drone_replicator'); r,g,b=hue(s); lum=L(s); ch=box(39,5,60,58); fire=np.clip((r-18)/70,0,1)*ch; strip=np.clip((r-30)/60,0,1)*(X>=53)*(1-box(39,5,57.5,58))*(Y<62)
+    base=np.clip((lum-85)/70,0,1)*box(32,55,60,68); W=[(41.7,40.6,.0),(47.5,47.8,.36),(43.,51.2,.70)]; led1=box(16,56,19,59); led2=box(19,56,23,59); n1=flow(3,9,0,-26,churn=2); n2=flow(8,5,2,-34,churn=2)
+    red2=np.clip((r-12)/30,0,1)*box(18,26,22,58)
+    rng=np.random.default_rng(6); SP=[(w,rng.uniform(-9,14),rng.uniform(-9,2),rng.uniform(0,.10)) for w in range(3) for _ in range(6)]
+    bolts=np.clip((lum-190)/40,0,1)*ch*(s[...,2]>60)
+    def arc(T,t0):                                            # a burst of welding: a few hard flashes
+        t=(T-t0)%1; return (t<.26)*(.45+.55*(np.sin(t*TAU*31)*np.sin(t*TAU*19+1)>-.1))*smooth(0,.015,t)*(1-smooth(.22,.26,t))
+    def f(T):
+        o=s.copy(); n=.55*n1(T)+.55*n2(T); arcs=[arc(T,w[2]) for w in W]; tot=max(arcs)
+        gain(o,fire,np.clip(.74+.34*n+.28*tot,.3,1.5),(.7,1.2,1.8)); light(o,fire*np.clip(n,0,1),(70,40,5),.8); gain(o,bolts,.55,(.1,.9,3.))
+        for (x,y,_),v in zip(W,arcs):
+            d2=(X+.5-x)**2+(Y+.5-y)**2; light(o,ch*np.exp(-d2/5.5),(255,250,235),1.0*v); light(o,ch*np.exp(-d2/75),(150,85,40),.62*v)
+        for w,vx,vy,t0 in SP:
+            t=(T-W[w][2]-t0)%1; life=.13
+            if t<life: specks(o,ch*(s[...,3]>200),[(W[w][0]+vx*t/life*.8,W[w][1]+vy*t/life+9*(t/life)**2,1-t/life)],(255,225,120),.5)
+        light(o,base,(75,120,85),.42*wave(T,2)+.35*tot-.15); k=bump(Y/27+3*T,.2); gain(o,strip,.7+.5*k); light(o,strip*k,(70,35,5)); gain(o,red2,.6+1.5*bump(Y/32+2*T,.2))
+        gain(o,led1,.25+.85*(((T*4)%1)<.5)); gain(o,led2,.25+.95*(((T*2+.3)%1)<.6)); return o
+    return s,f
+
+def dealmaker_holosuite():
+    s=load('holosuite'); r,g,b=hue(s); lum=L(s); al=s[...,3]; holo=box(13,25,67,63)*(1-smooth(0,3,Y-(63-np.abs(X-42)*.0)))*(al>200); holo*=(Y<61.5-np.clip(X-55,0,20)*.9)
+    f1=np.clip((95-lum)/50,0,1)*box(26,34,33,57); f2=np.clip((95-lum)/50,0,1)*box(46,35,55,58); proj=np.clip((np.minimum(s[...,0],s[...,1])-s[...,2]-30)/60,0,1)*box(14,17,68,26)
+    m1=blob(29.5,43,5.2,1.6,2.1); m2=blob(49.8,44.5,6.2,1.6,2.0); lamp=np.clip((np.minimum(s[...,1],s[...,2])-s[...,0]*.8-20)/50,0,1)*box(60,29,71,46); sky=box(14,25,38,46)*holo; n1=flow(3,14,20,0); fl=box(14,46,67,63)*holo; n2=flow(5,11,12,3); btn=np.clip((g-10)/40,0,1)*box(4,49,15,66)
+    slats=box(3,10,18,18)*np.clip((s[...,0]-s[...,2]-25)/50,0,1)
+    def f(T):
+        dx=1.25*np.sin(TAU*T)*m1+1.25*np.sin(TAU*T+2.2)*m2; dy=-.7*np.clip(np.sin(TAU*2*T),0,1)*m1-.7*np.clip(np.sin(TAU*2*T+np.pi),0,1)*m2
+        lean=np.clip((52-Y)/16,0,1); d=warp(s,dx*lean,dy*lean); o=s.copy(); m=(holo*np.clip(m1+m2,0,1))[...,None]; o[...,:3]=s[...,:3]*(1-m)+d[...,:3]*m
+        sc=(Y-25)/38-2*T; band=bump(sc,.05); tail=np.clip(1-((sc)%1)*0-((-sc)%1)*3.2,0,1)
+        gain(o,holo,.86+.05*np.sin(TAU*(Y/2+8*T))); light(o,holo*band,(70,95,105),.9); light(o,holo*tail,(12,28,30),.9)
+        light(o,sky,(26,30,22),np.clip(n1(T),0,1)*.8); light(o,fl,(16,18,-26),np.clip(n2(T),0,1))
+        glitch=((T>.44)&(T<.465))|((T>.90)&(T<.915))
+        if glitch:
+            row=((Y.astype(int)//3)%3==0)*2.; e=warp(o,row*holo,0*X); mm=holo[...,None]; o[...,:3]=o[...,:3]*(1-mm)+e[...,:3]*mm
+        gain(o,proj,.76+.34*bump(X/27-2*T,.2)); light(o,proj*bump(X/27-2*T,.16),(35,40,70),.8)
+        k=wave(T,2); gain(o,lamp,.62+.5*k); light(o,lamp,(40,70,75),.6*k); gain(o,btn,.7+.45*wave(T,2,.3)); gain(o,slats,.5+.9*bump(X/14-2*T,.2)); return o
+    return s,f
+
+ITEMS=[corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def main(names):
+    os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
+    for fn in ITEMS:
+        n=fn.__name__
+        if names and n not in names: continue
+        s,f=fn(); out=np.stack([np.clip(f(i/N)+.5,0,255).astype('uint8') for i in range(N)]); np.save(ROOT+f'/build/frames/{n}.npy',out)
+        show=lambda a:(lambda bg:(bg.alpha_composite(Image.fromarray(a.astype('uint8'))),bg.resize((480,480),0).convert('RGB'))[1])(Image.new('RGBA',(80,80),(8,24,34,255)))
+        sh=Image.new('RGB',(1920,480))
+        for i,a in enumerate([s,out[4],out[28],out[60]]): sh.paste(show(a),(480*i,0))
+        sh.save(ROOT+f'/build/preview/{n}.png'); q=out[...,:3].astype(int)*(out[...,3:]>0); d=np.abs(np.roll(q,-1,0)-q).mean((1,2,3))
+        print(f'{n:24s} step mean {d.mean():.2f} max {d.max():.2f} loop {d[-1]:.2f}  changed px {int((np.abs(q-q[0]).max((0,3))>10).sum())}')
+if __name__=='__main__': main(sys.argv[1:])

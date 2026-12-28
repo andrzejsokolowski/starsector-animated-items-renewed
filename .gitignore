@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+build/
+
+# Claude / planning scratch
+.claude/
+
+# IntelliJ
+.idea/
+*.iml
+
+# Built jar, rebuilt by every build.
+/jars/
+
+# Staging folder and release archive, made by `gradlew releaseZip`.
+# Root-anchored: an unanchored rule would also hide src/animatedcolonyitems/ on case-insensitive Windows.
+/AnimatedColonyItems/
+/AnimatedColonyItems.zip
+/AnimatedColonyItems-*.zip
+__pycache__/

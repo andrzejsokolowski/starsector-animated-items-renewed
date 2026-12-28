@@ -1,0 +1,146 @@
+package animatedcolonyitems;
+
+import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
+import com.fs.starfarer.api.graphics.SpriteAPI;
+import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.log4j.Logger;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.opengl.GL11;
+
+/** One colony item icon: its frames in memory and the game texture they go into. */
+final class AnimatedIcon {
+
+    private static final Logger LOG = Global.getLogger(AnimatedIcon.class);
+
+    private static final int SIZE = 80;
+    private static final int COLUMNS = 10;
+    private static final int SHEET = SIZE * COLUMNS;
+    /** The sheet's last cell is the game's own icon, see tools/pack.py. */
+    private static final int ORIGINAL = COLUMNS * COLUMNS - 1;
+    private static final int BYTES = SIZE * SIZE * 4;
+
+    /** Item id, the game's icon file, frames in the sheet. */
+    private static final Object[][] ITEMS = {
+        {"corrupted_nanoforge", "nanoforge_corrupted", 96},
+        {"pristine_nanoforge", "nanoforge_pristine", 96},
+        {"synchrotron", "synchrotron_core", 96},
+        {"orbital_fusion_lamp", "fusion_lamp", 96},
+        {"coronal_portal", "hypershunt_tap", 96},
+        {"mantle_bore", "terraforming_bore", 96},
+        {"catalytic_core", "catalytic_core", 96},
+        {"soil_nanites", "soil_nanites", 96},
+        {"biofactory_embryo", "biofactory_embryo", 96},
+        {"fullerene_spool", "fullerene_spool", 72},
+        {"plasma_dynamo", "plasma_dynamo", 96},
+        {"cryoarithmetic_engine", "cryoarithmetic_engine", 96},
+        {"drone_replicator", "combat_drone_replicator", 96},
+        {"dealmaker_holosuite", "holosuite", 96},
+    };
+
+    /** Read once per game start: textures live as long as the game does. */
+    private static List<AnimatedIcon> loaded;
+
+    private final int texture;
+    private final ByteBuffer[] frames;
+
+    private AnimatedIcon(int texture, ByteBuffer[] frames) {
+        this.texture = texture;
+        this.frames = frames;
+    }
+
+    static List<AnimatedIcon> all() {
+        if (loaded != null) return loaded;
+        loaded = new ArrayList<>();
+        long start = System.nanoTime();
+        for (Object[] item : ITEMS) {
+            String id = (String) item[0];
+            try {
+                AnimatedIcon icon = load(id, "graphics/icons/cargo/" + item[1] + ".png", (Integer) item[2]);
+                if (icon != null) loaded.add(icon);
+            } catch (Exception e) {
+                LOG.error("Animated Colony Items: " + id + " stays still", e);
+            }
+        }
+        LOG.info("Animated Colony Items: " + loaded.size() + " of " + ITEMS.length + " icons move, read in "
+                + (System.nanoTime() - start) / 1000000 + " ms");
+        return loaded;
+    }
+
+    private static AnimatedIcon load(String id, String iconPath, int count) throws Exception {
+        SpecialItemSpecAPI spec = Global.getSettings().getSpecialItemSpec(id);
+        if (spec == null || !iconPath.equals(spec.getIconName())) return replaced(id);
+        SpriteAPI icon = Global.getSettings().getSprite(iconPath);
+        if (Math.round(icon.getWidth()) != SIZE || Math.round(icon.getHeight()) != SIZE) return replaced(id);
+
+        String sheetPath = "graphics/animated_colony_items/" + id + ".png";
+        Global.getSettings().loadTexture(sheetPath);
+        Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
+        if (!sameIcon(new Pixels(icon).cell(0, 0), cell(sheet, ORIGINAL))) return replaced(id);
+
+        ByteBuffer[] frames = new ByteBuffer[count];
+        for (int i = 0; i < count; i++) frames[i] = cell(sheet, i);
+        Global.getSettings().unloadTexture(sheetPath);
+        return new AnimatedIcon(icon.getTextureId(), frames);
+    }
+
+    private static AnimatedIcon replaced(String id) {
+        LOG.info("Animated Colony Items: another mod changed the icon of " + id + ", it stays as it is");
+        return null;
+    }
+
+    /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */
+    private static ByteBuffer cell(Pixels sheet, int index) {
+        return sheet.cell(index % COLUMNS * SIZE, SHEET - (index / COLUMNS + 1) * SIZE);
+    }
+
+    /** Allows for small differences: some setups compress textures. */
+    private static boolean sameIcon(ByteBuffer a, ByteBuffer b) {
+        long difference = 0;
+        for (int i = 0; i < BYTES; i += 4) {
+            int alphaA = a.get(i + 3) & 0xFF;
+            int alphaB = b.get(i + 3) & 0xFF;
+            difference += Math.abs(alphaA - alphaB);
+            for (int c = 0; c < 3; c++)
+                difference += Math.abs((a.get(i + c) & 0xFF) * alphaA - (b.get(i + c) & 0xFF) * alphaB) / 255;
+        }
+        return difference < 6L * BYTES;
+    }
+
+    void show(long step) {
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE,
+                frames[(int) (step % frames.length)]);
+    }
+
+    /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). */
+    private static final class Pixels {
+        private final int width;
+        private final ByteBuffer data;
+
+        Pixels(SpriteAPI sprite) {
+            GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
+            sprite.bindTexture();
+            width = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+            int height = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+            data = BufferUtils.createByteBuffer(width * height * 4);
+            GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
+            GL11.glPopAttrib();
+        }
+
+        ByteBuffer cell(int x, int y) {
+            ByteBuffer out = BufferUtils.createByteBuffer(BYTES);
+            byte[] row = new byte[SIZE * 4];
+            for (int r = 0; r < SIZE; r++) {
+                data.position(((y + r) * width + x) * 4);
+                data.get(row);
+                out.put(row);
+            }
+            out.flip();
+            return out;
+        }
+    }
+}
