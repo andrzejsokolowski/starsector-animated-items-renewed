@@ -506,7 +506,68 @@ def threat_processing_unit():
         return o
     return s,f
 
-ITEMS=[planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def shrouded_substrate():
+    """The orb turns; the coils and the bright ring around it stay still."""
+    s=load('shrouded_substrate'); k=3; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k; cx,cy,R=37.2,33.8,18.7; down=lambda w:w.reshape(80,k,80,k).mean((1,3))
+    left=np.interp(y,[0,20,22,24,25,27,28,29,31,33,36,41,43,52],[21,22,23.5,25.5,27,30,33,35,36,38,39,39,38,38.5]); dx,dy=(x-cx)/R,(y-cy)/R; rr=np.hypot(dx,dy); area=down(np.clip((1-rr)*R*1.2,0,1)*np.clip(x-left,0,1))
+    a=.52; u=dx*np.cos(a)+dy*np.sin(a); h=-dx*np.sin(a)+dy*np.cos(a); z=np.sqrt(np.clip(1-np.minimum(rr,.999)**2,0,1)); b=.30; lat=np.arcsin(np.clip(h*np.cos(b)-z*np.sin(b),-1,1)); lon=np.arctan2(u,z*np.cos(b)+h*np.sin(b))
+    r=np.random.default_rng(23); W=[(2*int(r.integers(1,12)),r.uniform(4,22),r.uniform(0,TAU),r.uniform(0,TAU)) for _ in range(34)]; bias=np.interp(lat,[-1.6,-.95,-.5,-.15,.2],[1.6,.75,.10,-.75,-2.6])
+    deep=np.array([172,12,46.])*smooth(-.25,.75,lat+.15*u)[...,None]; edge=1-.22*smooth(.8,1.,rr)
+    def f(T):
+        o=s.copy(); w=sum(np.sin(q*(lon-np.pi*T)+c1+1.2*np.sin(l*lat+c2))/(.8+.045*q) for q,l,c1,c2 in W)/3.2+bias; red=np.clip(w*4+.5,0,1)[...,None]; half=np.clip(w*2.2+1.5,0,1)[...,None]
+        c=deep*(1-half)+half*np.array([58,0,4.]); c=c*(1-red)+red*np.array([255,4,6.]); c=np.stack([down(c[...,i]*edge) for i in range(3)],-1); m=area[...,None]; o[...,:3]=o[...,:3]*(1-m)+c*m; return o
+    return s,f,144
+
+def shrouded_thunderhead():
+    """Lightning strikes in a new shape each time, the cloud above lights up with it."""
+    s=load('shrouded_thunderhead'); inside=box(16,14,51,61)*(1-box(21,56,24,64))*(1-box(33,59,36,64)); low=inside*smooth(43,46,Y); hot=np.clip((s[...,0]-95)/60,0,1)*low; cool=((s[...,0]<95)*low)+1e-6
+    back=np.stack([blur(s[...,c]*cool,1.8)/blur(cool,1.8) for c in range(3)],-1); calm=s.copy(); calm[...,:3]=s[...,:3]*(1-hot[...,None])+back*hot[...,None]; cloud=inside*(1-smooth(36,44,Y)); core=inside*np.exp(-((X-34.5)**2+(Y-39)**2)/40); r=np.random.default_rng(9)
+    def bolt(x0,y0,x1,y1,wd,jag):
+        n=8; px=np.linspace(x0,x1,n)+np.r_[0,r.uniform(-jag,jag,n-2),0]; py=np.linspace(y0,y1,n); d=np.full((80,80),99.)
+        for i in range(n-1):
+            ex,ey=px[i+1]-px[i],py[i+1]-py[i]; q=np.clip(((X+.5-px[i])*ex+(Y+.5-py[i])*ey)/(ex*ex+ey*ey),0,1); d=np.minimum(d,np.hypot(X+.5-px[i]-q*ex,Y+.5-py[i]-q*ey))
+        return np.clip(wd-d,0,1),np.exp(-(d/2.2)**2)
+    S=[]
+    for main,side in (((18,60),((37,60),(44,54))),((40,61),((27,58),(47,52))),((28,61),((46,60),(20,52)))):
+        m,g=bolt(34.3,41,*main,1.45,2.1); n=np.zeros((80,80))
+        for e in side: a,b=bolt(35.5,43,*e,1.05,1.7); n=np.maximum(n,a); g=np.maximum(g,b*.6)
+        S.append((m,n,g))
+    def f(T):
+        o=calm.copy(); tot=0
+        for i,(m,n,g) in enumerate(S):
+            p=(T-i/3)%1; v=smooth(0,.018,p)*np.exp(-np.clip(p-.018,0,9)/.12)*(1+.22*np.sin(TAU*p*21)*(p<.2))*smooth(.333,.25,p)
+            tot+=v; light(o,g*inside,(120,8,70),.75*v); a=(np.clip(m+.75*n,0,1)*inside*np.clip(v*1.35,0,1))[...,None]; o[...,:3]=o[...,:3]*(1-a)+np.array([255,70,250.])*a; light(o,m*inside*smooth(56,42,Y),(60,130,40),.8*v)
+        gain(o,cloud,.62+.50*tot,(1,1,1)); light(o,cloud*smooth(16,34,Y),(34,2,14),tot); gain(o,core,.80+.22*tot); return o
+    return s,f
+
+def shrouded_mantle():
+    """The black tendrils sway in the red liquid."""
+    s=load('shrouded_mantle'); W=blob(47.5,37.5,18.5,5.,1.); W*=smooth(32.5,37,X); a=(X-28)*.7071+(Y-18)*.7071; c=(X-28)*.7071-(Y-18)*.7071; reach=smooth(4,30,a)
+    def f(T):
+        v=2.5*np.sin(TAU*T-a*.10+c*.05)+.9*np.sin(TAU*2*T+a*.16-c*.17); l=.8*np.sin(TAU*T+c*.22+1); m=W*reach; w=warp(s,m*(v+l)*.7071,m*(-v+l)*.7071); return w
+    return s,f,144
+
+def shrouded_lens():
+    """The two sparks twinkle in turn, the red swirl drifts around them."""
+    s=load('shrouded_lens'); area=box(22,15,57,60)*smooth(21.5,24,X)*smooth(57,52,X)*smooth(15,18,Y)*smooth(60,56,Y); P=[(38.3,37.2),(45.6,49.3)]; lum=L(s); near=[np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/q) for (x,y),q in zip(P,(16,22))]; white=np.clip((s[...,1]-110)/90,0,1); spark=[np.clip(n*1.4,0,1)*white for n in near]
+    u,v=X-39,Y-39; rad=np.hypot(u,v); th=np.arctan2(v,u); win=area*np.exp(-(rad/19)**6); rest=area*(1-np.clip(near[0]*1.5+near[1]*1.5,0,1)); n=flow(12,9,5,-6,churn=1)
+    ray=[np.maximum(np.exp(-((X+.5-x)/.62)**2)*np.exp(-np.abs(Y+.5-y)/3.2),np.exp(-((Y+.5-y)/.62)**2)*np.exp(-np.abs(X+.5-x)/3.2)) for x,y in P]
+    def f(T):
+        g=win*(.13*np.sin(TAU*T+rad*.10)+.035*np.sin(TAU*2*T-rad*.25)); q=n(T); w=warp(s,-v*g+win*.5*q,u*g+win*.4*np.roll(q,17,0)); o=w; hold=np.clip(near[0]*1.6+near[1]*1.6,0,1)[...,None]; o[...,:3]=o[...,:3]*(1-hold)+s[...,:3]*hold; o[...,3]=s[...,3]
+        gain(o,rest,.88+.20*np.sin(2*th-TAU*T+rad*.22))
+        for i in (0,1): c=bump(T-.2-.5*i,.16); gain(o,spark[i],.50+.54*c,(.12,1.7,.7)); light(o,ray[i]*area,(200,150,190),.85*c); light(o,near[i]*area,(70,20,50),.6*c)
+        return o
+    return s,f,144
+
+def heavy_machinery():
+    """The drill bit goes down a little, works, and comes up again."""
+    s=load('heavymachinery'); x0,x1,top=22,32,44
+    def f(T):
+        o=s.copy(); d=3.*(smooth(.12,.34,T)-smooth(.66,.88,T)); d+=.28*np.sin(TAU*T*24)*smooth(.34,.38,T)*smooth(.66,.62,T); src=np.maximum(Y-d,top); p=np.concatenate([s[...,:3]*s[...,3:]/255,s[...,3:]],-1); q=sample(p,X,np.where(Y<top,Y,src)); q=np.where((Y>=53+d)[...,None],0,q)
+        under=np.concatenate([s[...,:3]*s[...,3:]/255,s[...,3:]],-1); under=np.where((Y<53)[...,None],0,under); c=q+under*(1-q[...,3:]/255); m=(X>=x0)&(X<x1)&(Y>=top)&(Y<58); c[...,:3]*=255/np.maximum(c[...,3:],1e-3); o=np.where(m[...,None],c,o); return o
+    return s,f
+
+ITEMS=[shrouded_substrate,shrouded_thunderhead,shrouded_mantle,shrouded_lens,heavy_machinery,planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:

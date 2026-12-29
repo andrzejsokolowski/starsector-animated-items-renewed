@@ -1,7 +1,8 @@
 # Animated Items - Renewed
 
 A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the AI
-cores, supplies, fuel, transplutonics and six special items.
+cores, supplies, fuel, transplutonics, heavy machinery and
+ten special items.
 
 | Item | What moves |
 | --- | --- |
@@ -32,6 +33,11 @@ cores, supplies, fuel, transplutonics and six special items.
 | Wormhole Scanner | A charge builds up, then a spark runs out between the blades |
 | Fragment Fabricator | The light in its mouth flickers |
 | Threat Processing Unit | Green light runs along the lines into the ring, lamps blink |
+| Shrouded Substrate | The orb rotates |
+| Shrouded Thunderhead | Lightning strikes in changing shapes and lights up the cloud |
+| Shrouded Mantle | The black tendrils sway |
+| Shrouded Lens | The two sparks twinkle in turn, the swirl drifts around them |
+| Heavy Machinery | The drill bit moves down and up a little |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 

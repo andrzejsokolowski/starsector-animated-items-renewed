@@ -49,6 +49,11 @@ final class AnimatedIcon {
         {"wormhole_scanner", "wormhole_scanner", 96},
         {"fragment_fabricator", "fragment_fabricator", 96},
         {"threat_processing_unit", "threat_processing_unit", 96},
+        {"shrouded_substrate", "shrouded_substrate", 144},
+        {"shrouded_thunderhead", "shrouded_thunderhead", 96},
+        {"shrouded_mantle", "shrouded_mantle", 144},
+        {"shrouded_lens", "shrouded_lens", 144},
+        {"heavy_machinery", "heavymachinery", 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */
