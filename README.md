@@ -1,6 +1,6 @@
 # Animated Items - Renewed
 
-A Starsector mod. The item icons of the base game really move, frame by frame, in cargo, in markets, in colonies and
+A Starsector mod. The item icons and some colony buildings of the base game really move, frame by frame, in cargo, in markets, in colonies and
 in the Codex: all 14 colony items, the 4 AI cores, 10 special items and 9 trade goods.
 
 ![All 37 moving icons](preview/all-icons.webp)
@@ -45,9 +45,16 @@ in the Codex: all 14 colony items, the 4 AI cores, 10 special items and 9 trade 
 | Heavy Armaments | Both barrels fire |
 | Lobster | The two taped claws clack together |
 
+| Colony building | What moves |
+| --- | --- |
+| Refining | Molten metal bubbles in the furnaces and flows along the gutters |
+| Aquaculture | The kelp sways, bubbles rise |
+| Light Industry | Smoke drifts from the chimneys, in all six versions of the picture |
+| High Command | The globe turns |
+
 If another mod has replaced an icon, that icon stays as the other mod made it.
 
-With LunaLib, the setting "Only animate on hover" (off by default) keeps icons still until the mouse is on the item, or
+With LunaLib, the tabs "Items" and "Buildings" switch every animation on or off on its own, and the setting "Only animate on hover" (off by default) keeps icons still until the mouse is on the item, or
 on the building it is installed in.
 
 Needs Starsector 0.98.5a. LunaLib is optional. Can be added to or removed from a running campaign.

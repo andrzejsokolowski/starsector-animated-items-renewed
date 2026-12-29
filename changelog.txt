@@ -1,3 +1,9 @@
+Version 1.1.0 (2026-12-29)
+- Colony buildings move too. The first four: Refining (molten metal bubbles and flows), Aquaculture (kelp sways, bubbles rise), Light Industry (smoke drifts from the chimneys, on every colony size and in orbit) and High Command (the globe turns).
+- New LunaLib tabs "Items" and "Buildings": switch every animation on or off on its own.
+- The pictures are read while the game starts, so the first campaign you open no longer stops for a moment.
+- The item icons need much less memory.
+
 Version 1.0.0 (2026-12-29)
 - First release. The item icons of the base game really move, frame by frame: the Plasma Dynamo sparks, the Lobster clacks its claws, the Shrouded Thunderhead strikes.
 - 37 icons: all 14 colony items, the 4 AI cores, 10 special items and 9 trade goods (supplies, fuel, transplutonics, heavy machinery, organics, organs, drugs, heavy armaments, lobster).

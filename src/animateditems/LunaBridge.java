@@ -16,6 +16,10 @@ final class LunaBridge implements LunaSettingsListener {
         return LunaSettings.getBoolean(Settings.MOD_ID, "aci_onlyOnHover");
     }
 
+    static Boolean isOn(String setting) {
+        return LunaSettings.getBoolean(Settings.MOD_ID, setting);
+    }
+
     @Override
     public void settingsChanged(String modId) {
         if (Settings.MOD_ID.equals(modId)) Settings.read();

@@ -26,10 +26,12 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   `build/frames`; `tools/pack.py [ids]` packs them as sheets, ten 80x80 cells a row, at least ten rows, in `graphics/animated_items_renewed`. The last cell of a
   sheet is the game's own icon.
 - `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
-  once, at the first campaign start of a session.
+  once, while the game starts (`onApplicationLoad`). A picture switched off then is read when it is switched on.
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
   frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
+- LunaLib tabs Items and Buildings: one switch per id, `aci_item_<id>` and `aci_building_<id>`, on by default. The build checks that
+  every animation has its switch in `LunaSettings.csv`. All versions of a building share one switch.
 - LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
   for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the
   Codex is on its own layer (`getOverlayPanelForCodex`); pop-ups, buttons and tables hold parts that are not among
@@ -54,5 +56,4 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   of them, or the building stands still on some colonies.
 - Memory: only pixels that ever change are kept (42 MB for 46 pictures, 189 MB with whole frames). So a building should
   leave as many pixels alone as it can. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.
-- Reading all sheets takes about 2.4 s at the first campaign start of a session (46 pictures): before adding many more, spread
-  it out.
+- Reading all sheets makes the start of the game about 2.5 s longer (46 pictures).

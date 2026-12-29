@@ -64,24 +64,29 @@ final class AnimatedIcon {
     };
 
     /**
-     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. Without an id:
-     * a version the game shows on smaller, larger or orbital colonies.
+     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. More rows
+     * with the same id: versions the game shows on smaller, larger or orbital colonies.
      */
     private static final Object[][] BUILDINGS = {
         {"refining", "refining", 96},
         {"aquaculture", "aquaculture", 144},
         {"highcommand", "high_command", 96},
         {"lightindustry", "light_industry", 144},
-        {null, "light_industry_low", 144},
-        {null, "light_industry_high", 144},
-        {null, "light_industry_orbital", 144},
-        {null, "light_industry_orbital_low", 144},
-        {null, "light_industry_orbital_high", 144},
+        {"lightindustry", "light_industry_low", 144},
+        {"lightindustry", "light_industry_high", 144},
+        {"lightindustry", "light_industry_orbital", 144},
+        {"lightindustry", "light_industry_orbital_low", 144},
+        {"lightindustry", "light_industry_orbital_high", 144},
     };
 
+    /** Every row of the tables, whether it is loaded or not. */
+    private static final List<Source> SOURCES = new ArrayList<>();
     /** Read once per game start: textures live as long as the game does. */
-    private static List<AnimatedIcon> loaded;
+    private static final List<AnimatedIcon> LOADED = new ArrayList<>();
+    private static boolean firstLoad = true;
 
+    /** Its switch in LunaLib. */
+    final String setting;
     /** The game's icon file, as cargo stacks and buildings name it. */
     final String path;
     private final int texture;
@@ -103,7 +108,8 @@ final class AnimatedIcon {
     private long startStep = -1;
     private boolean resting = true;
 
-    private AnimatedIcon(String path, int texture, int width, int height, int[] original, int[][] full, int rest) {
+    private AnimatedIcon(String setting, String path, int texture, int width, int height, int[] original, int[][] full, int rest) {
+        this.setting = setting;
         this.path = path;
         this.texture = texture;
         this.width = width;
@@ -128,53 +134,108 @@ final class AnimatedIcon {
         if (upload == null || upload.capacity() < original.length) upload = BufferUtils.createIntBuffer(original.length);
     }
 
-    static List<AnimatedIcon> all() {
-        if (loaded != null) return loaded;
-        loaded = new ArrayList<>();
-        long start = System.nanoTime();
-        for (Object[] item : ITEMS)
-            add((String) item[0], iconOf((String) item[0]), "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
-                    "graphics/animated_items_renewed/" + item[0] + ".png", item);
+    static {
+        for (Object[] item : ITEMS) {
+            String id = (String) item[0];
+            SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
+                    "graphics/animated_items_renewed/" + id + ".png", item));
+        }
         for (Object[] building : BUILDINGS)
-            add((String) building[1], pictureOf((String) building[0], (String) building[1]), "graphics/icons/industry/" + building[1] + ".png",
-                    190, 95, "graphics/animated_items_renewed/buildings/" + building[1] + ".png", building);
-        Pixels.scratch = null;
-        long bytes = 0;
-        for (AnimatedIcon icon : loaded) bytes += 4L * (icon.original.length + icon.moving.length * (icon.frames.length + 1L));
-        LOG.info("Animated Items - Renewed: " + loaded.size() + " of " + (ITEMS.length + BUILDINGS.length)
-                + " icons move, read in " + (System.nanoTime() - start) / 1000000 + " ms, "
-                + bytes / 1000000 + " MB");
-        return loaded;
+            SOURCES.add(new Source("aci_building_" + building[0], (String) building[0], (String) building[1],
+                    "graphics/icons/industry/" + building[1] + ".png", 190, 95,
+                    "graphics/animated_items_renewed/buildings/" + building[1] + ".png", building));
     }
 
-    private static void add(String id, String usedPath, String path, int width, int height, String sheetPath, Object[] row) {
-        try {
-            AnimatedIcon icon = path.equals(usedPath)
-                    ? load(path, width, height, sheetPath, (Integer) row[2], row.length > 3 ? (Integer) row[3] : 0) : null;
-            if (icon != null) loaded.add(icon);
-            else LOG.info("Animated Items - Renewed: another mod changed the icon of " + id + ", it stays as it is");
-        } catch (Exception e) {
-            LOG.error("Animated Items - Renewed: " + id + " stays still", e);
+    /**
+     * Every icon read so far. Called while the game starts, so that opening a campaign does not wait for it; an icon that
+     * was switched off then is read when it is switched on.
+     */
+    static List<AnimatedIcon> all() {
+        long start = System.nanoTime();
+        int before = LOADED.size();
+        int off = 0;
+        for (Source source : SOURCES) {
+            if (source.done) continue;
+            if (!Settings.isOn(source.setting)) {
+                off++;
+                continue;
+            }
+            source.done = true;
+            try {
+                AnimatedIcon icon = source.path.equals(source.usedPath()) ? load(source) : null;
+                if (icon != null) LOADED.add(icon);
+                else LOG.info("Animated Items - Renewed: another mod changed the icon of " + source.name + ", it stays as it is");
+            } catch (Exception e) {
+                LOG.error("Animated Items - Renewed: " + source.name + " stays still", e);
+            }
+        }
+        if (firstLoad || LOADED.size() > before) {
+            Pixels.scratch = null;
+            long bytes = 0;
+            for (AnimatedIcon icon : LOADED) bytes += 4L * (icon.original.length + icon.moving.length * (icon.frames.length + 1L));
+            LOG.info("Animated Items - Renewed: " + LOADED.size() + " of " + SOURCES.size() + " icons move, " + off
+                    + " switched off, read in " + (System.nanoTime() - start) / 1000000 + " ms, " + bytes / 1000000 + " MB");
+        }
+        firstLoad = false;
+        return LOADED;
+    }
+
+    /** One row of the tables above. */
+    private static final class Source {
+        final String setting;
+        final String id;
+        final String name;
+        final String path;
+        final int width;
+        final int height;
+        final String sheet;
+        final int frames;
+        final int rest;
+        boolean done;
+
+        Source(String setting, String id, String name, String path, int width, int height, String sheet, Object[] row) {
+            this.setting = setting;
+            this.id = id;
+            this.name = name;
+            this.path = path;
+            this.width = width;
+            this.height = height;
+            this.sheet = sheet;
+            this.frames = (Integer) row[2];
+            this.rest = row.length > 3 ? (Integer) row[3] : 0;
+        }
+
+        /** The file the game shows now: another one when a mod has replaced it. */
+        String usedPath() {
+            if (setting.startsWith("aci_item_")) return iconOf(id);
+            for (Source other : SOURCES) {
+                if (other == this) break;
+                if (other.setting.equals(setting)) return Global.getSettings().getSpriteName("industry", name);
+            }
+            IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
+            return building == null ? null : building.getImageName();
         }
     }
 
     /** Null when another mod has replaced the picture. */
-    private static AnimatedIcon load(String path, int width, int height, String sheetPath, int count, int rest)
-            throws Exception {
-        SpriteAPI icon = Global.getSettings().getSprite(path);
+    private static AnimatedIcon load(Source source) throws Exception {
+        int width = source.width;
+        int height = source.height;
+        int count = source.frames;
+        SpriteAPI icon = Global.getSettings().getSprite(source.path);
         if (Math.round(icon.getWidth()) != width || Math.round(icon.getHeight()) != height) return null;
 
-        Global.getSettings().loadTexture(sheetPath);
-        Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
+        Global.getSettings().loadTexture(source.sheet);
+        Pixels sheet = new Pixels(Global.getSettings().getSprite(source.sheet));
         // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
         int rows = Math.max(COLUMNS, count / COLUMNS + 1);
         int[] original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
         int[][] frames = new int[count][];
         for (int i = 0; i < count; i++) frames[i] = cell(sheet, width, height, rows, i);
-        Global.getSettings().unloadTexture(sheetPath);
+        Global.getSettings().unloadTexture(source.sheet);
         // Read after the sheet: both use the same memory.
         if (!sameIcon(new Pixels(icon).cell(0, 0, width, height), original)) return null;
-        return new AnimatedIcon(path, icon.getTextureId(), width, height, original, frames, rest);
+        return new AnimatedIcon(source.setting, source.path, icon.getTextureId(), width, height, original, frames, source.rest);
     }
 
     private static String iconOf(String id) {
@@ -182,12 +243,6 @@ final class AnimatedIcon {
         if (item != null) return item.getIconName();
         CommoditySpecAPI good = Global.getSettings().getCommoditySpec(id);
         return good == null ? null : good.getIconName();
-    }
-
-    private static String pictureOf(String id, String version) {
-        if (id == null) return Global.getSettings().getSpriteName("industry", version);
-        IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
-        return building == null ? null : building.getImageName();
     }
 
     /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */

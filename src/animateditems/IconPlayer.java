@@ -16,21 +16,21 @@ public class IconPlayer implements CampaignUIRenderingListener {
 
     private final long start = System.nanoTime();
     private long lastStep = -1;
-    private List<AnimatedIcon> icons;
 
     @Override
     public void renderInUICoordsBelowUI(ViewportAPI viewport) {
-        if (icons == null) icons = AnimatedIcon.all();
         long step = (long) ((System.nanoTime() - start) / 1e9 * FRAMES_PER_SECOND);
-        if (step == lastStep || icons.isEmpty()) return;
+        if (step == lastStep) return;
         lastStep = step;
+        List<AnimatedIcon> icons = AnimatedIcon.all();
 
         // Null: every icon moves.
         Set<String> hovered = Settings.onlyOnHover ? Hover.icons() : null;
         GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
         for (AnimatedIcon icon : icons) {
-            if (hovered == null) icon.show(step);
+            if (!Settings.isOn(icon.setting)) icon.rest();
+            else if (hovered == null) icon.show(step);
             else if (hovered.contains(icon.path)) icon.showFromStart(step);
             else icon.rest();
         }

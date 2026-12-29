@@ -1,2 +1,43 @@
 fieldID,fieldName,fieldType,defaultValue,secondaryValue,fieldDescription,minValue,maxValue,tab
 aci_onlyOnHover,Only animate on hover,Boolean,false,,"On: icons stand still until the mouse is on the item, or on the building it is installed in.",,,
+aci_item_alpha_core,Alpha Core,Boolean,true,,,,,Items
+aci_item_mantle_bore,Autonomous Mantle Bore,Boolean,true,,,,,Items
+aci_item_beta_core,Beta Core,Boolean,true,,,,,Items
+aci_item_biofactory_embryo,Biofactory Embryo,Boolean,true,,,,,Items
+aci_item_catalytic_core,Catalytic Core,Boolean,true,,,,,Items
+aci_item_drone_replicator,Combat Drone Replicator,Boolean,true,,,,,Items
+aci_item_corrupted_nanoforge,Corrupted Nanoforge,Boolean,true,,,,,Items
+aci_item_cryoarithmetic_engine,Cryoarithmetic Engine,Boolean,true,,,,,Items
+aci_item_dealmaker_holosuite,Dealmaker Holosuite,Boolean,true,,,,,Items
+aci_item_fragment_fabricator,Fragment Fabricator,Boolean,true,,,,,Items
+aci_item_fuel,Fuel,Boolean,true,,,,,Items
+aci_item_fullerene_spool,Fullerene Spool,Boolean,true,,,,,Items
+aci_item_gamma_core,Gamma Core,Boolean,true,,,,,Items
+aci_item_organs,Harvested Organs,Boolean,true,,,,,Items
+aci_item_hand_weapons,Heavy Armaments,Boolean,true,,,,,Items
+aci_item_heavy_machinery,Heavy Machinery,Boolean,true,,,,,Items
+aci_item_coronal_portal,Hypershunt Tap,Boolean,true,,,,,Items
+aci_item_janus,Janus Device,Boolean,true,,,,,Items
+aci_item_omega_core,Omega Core,Boolean,true,,,,,Items
+aci_item_orbital_fusion_lamp,Orbital Fusion Lamp,Boolean,true,,,,,Items
+aci_item_organics,Organics,Boolean,true,,,,,Items
+aci_item_planetkiller,Planetkiller,Boolean,true,,,,,Items
+aci_item_plasma_dynamo,Plasma Dynamo,Boolean,true,,,,,Items
+aci_item_pristine_nanoforge,Pristine Nanoforge,Boolean,true,,,,,Items
+aci_item_drugs,Recreational Drugs,Boolean,true,,,,,Items
+aci_item_shrouded_lens,Shrouded Lens,Boolean,true,,,,,Items
+aci_item_shrouded_mantle,Shrouded Mantle,Boolean,true,,,,,Items
+aci_item_shrouded_substrate,Shrouded Substrate,Boolean,true,,,,,Items
+aci_item_shrouded_thunderhead,Shrouded Thunderhead,Boolean,true,,,,,Items
+aci_item_soil_nanites,Soil Nanites,Boolean,true,,,,,Items
+aci_item_supplies,Supplies,Boolean,true,,,,,Items
+aci_item_synchrotron,Synchrotron Core,Boolean,true,,,,,Items
+aci_item_threat_processing_unit,Threat Processing Unit,Boolean,true,,,,,Items
+aci_item_rare_metals,Transplutonics,Boolean,true,,,,,Items
+aci_item_lobster,Volturnian Lobster,Boolean,true,,,,,Items
+aci_item_wormhole_anchor,Wormhole Anchor,Boolean,true,,,,,Items
+aci_item_wormhole_scanner,Wormhole Scanner,Boolean,true,,,,,Items
+aci_building_aquaculture,Aquaculture,Boolean,true,,,,,Buildings
+aci_building_highcommand,High Command,Boolean,true,,,,,Buildings
+aci_building_lightindustry,Light Industry,Boolean,true,,,,,Buildings
+aci_building_refining,Refining,Boolean,true,,,,,Buildings
