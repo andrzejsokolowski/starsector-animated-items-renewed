@@ -247,12 +247,34 @@ def spaceport():
         if T<.16: return -33.
         if T<.48: u=(T-.16)/.32; return pad-95*(1-u)**2
         return pad
+    # Real smoke: puffs leave the engine, slow down and then stay in the air where they are, curl, widen and thin out. On the pad they roll outwards.
+    SEC=10.; rs=np.random.default_rng(12); PUFFS=[]; burning=lambda T:float(1-smooth(.47,.50,T)*(1-smooth(.765,.79,T)))
+    for i in range(760):
+        T0=(i+rs.uniform())/760
+        if rs.uniform()<burning(T0) and height(T0)>-16: PUFFS.append((T0,height(T0),rs.normal()*.5,rs.uniform(.75,1.3),rs.choice((-1,1))*rs.uniform(.25,1.55),rs.uniform(3.,4.8),rs.uniform(0,TAU)))
+    billow=noise(21,7,-6,-22,churn=3); fine=noise(22,3.6,-6,-26,churn=4); HOT,MID,OLD=np.array([255,196,96.]),np.array([150,108,70.]),np.array([80,69,64.])
+    def smoke_at(o,T,y,k):
+        lump=np.clip(billow(T)+.6*fine(T),-1.1,1.1)
+        live=sorted(((((T-p[0])%1)*SEC,p) for p in PUFFS),key=lambda v:-v[0])
+        for age,(T0,y0,jx,big,out,life,ph) in live:
+            if age>=life: continue
+            u=age/life; run=(9.5*big)*(1-np.exp(-age/.32)); py=y0+3+run; over=max(py-(pad-1.2),0); py-=over; roll=over*out*(1-np.exp(-age/.5)); rad=(1.05+1.75*age**.62+.10*over)*(.8+.25*big)
+            curl=min(age,3.)*(.8*np.sin(py/6.5+TAU*3*T)+.5*np.sin(py/3.4-TAU*5*T+1.3)+.55*np.sin(TAU*2*T+ph)); px=cx+jx*(1+age)+roll+curl-1.0*age; py-=(1.1+.28*min(over,8))*age*(.65+.6*np.sin(ph))+.25*over*u
+            a=.47*big*smooth(0,.06,age)*(1-u)**1.35/(1+(rad/2.7)**1.25)*(1+.10*min(over,8))
+            x0,x1,z0,z1=int(max(px-2*rad-1,0)),int(min(px+2*rad+2,W)),int(max(py-2*rad-1,0)),int(min(py+2*rad+2,H))
+            if x0>=x1 or z0>=z1: continue
+            Q=(slice(z0,z1),slice(x0,x1)); dx,dz=(LX[Q]-px)/rad,(LY[Q]-py)/rad; m=(1-smooth(.35,1.45,np.hypot(dx,dz)))*a*(1-smooth(pad+1,pad+4,LY[Q]))
+            c=HOT*(1-smooth(0,.35,np.array(age)))+MID*smooth(0,.35,np.array(age)); c=c+(OLD-c)*smooth(.35,1.9,np.array(age)); m=m*(1+lump[Q]*min(age*1.6,.75))
+            fx,fy=cx-px,y+4-py; far=np.hypot(fx,fy)+1e-3; shine=k*np.exp(-(far/15)**2); side=(dx*fx+dz*fy)/far      # the flame lights the side that faces it
+            c=c*(1+.16*(-dz))[...,None]+np.array([120,80,38.])*(shine*(.75+.45*np.clip(side,-1,1)))[...,None]
+            o[Q]=o[Q]*(1-m[...,None])+c*m[...,None]
+    flame_=trail*(1-smooth(17,25,LY))[...,None]
     def f(T):
         y=height(T); dy=y-noz; e=float(1-smooth(.475,.51,T)*(1-smooth(.755,.80,T))); c=float(np.exp(-(max(pad-y,0)/16)**2))*e; k=e*(1+.09*b(T)+.05*slow(T))
         o=sky.copy(); o+=glow(y+3)*k*(1-.35*(LY>57))[...,None]
-        n=sum(a*np.sin(TAU*(j*(Y-y)/34-m*T)+p) for j,m,p,a in C)/1.7; t=move(trail,dy); o+=t*(k*(1+.22*n*smooth(4,12,Y-y))*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
+        n=sum(a*np.sin(TAU*(j*(Y-y)/34-m*T)+p) for j,m,p,a in C)/1.7; smoke_at(o,T,y,k); t=move(flame_,dy); o+=t*(k*(1+.22*n*smooth(4,12,Y-y))*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
         # The flame spreads over the pad when it is close, and lights it.
-        w=5+9*c; g=np.exp(-((LX-cx)/w)**2-((LY-pad+1)/2.2)**2)*c*(1+.2*np.sin(LX*.9-TAU*9*T)+.1*b(T)); o+=g[...,None]*np.array([125,78,34.]); o*=(1+(.13*c-.16*(1-e))*ground)[...,None]
+        w=5+9*c; g=np.exp(-((LX-cx)/(.7*w))**2-((LY-pad+1)/2.)**2)*c*(1+.2*np.sin(LX*.9-TAU*9*T)+.1*b(T)); o+=g[...,None]*np.array([125,78,34.]); o*=(1+(.13*c-.16*(1-e))*ground)[...,None]
         h=move(hull,dy)[...,None]; lit=(1-smooth(4,30,np.abs(pad-y)))*np.array([128,112,112.])*(.75+.5*(LX<133.6))[...,None]
         o=o*(1-h)+(move(body,dy)+lit*h); L(o,T); return o
     return s,f

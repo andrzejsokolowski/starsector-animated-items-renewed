@@ -60,7 +60,8 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   of them, or the building stands still on some colonies. A version's row ends with the game's own name for it (`getSpriteName("industry", ...)`).
   Mining moves on gas giants only so far.
 - The author likes painted things really moving, not only light on them (2026-12-29): the Spaceport's ship lands on its pad and lifts off,
-  the Patrol HQ's ships fly a circuit back into the hangars. Take the thing out of the picture first (`fill`), then draw it on its way.
+  the Patrol HQ's ships fly a circuit back into the hangars. Take the thing out of the picture first (`fill`), then draw it on its way. Smoke must behave like smoke:
+  puffs that stay where they were left, curl and thin out (`smoke_at`), never one painted plume that moves along with the ship.
 - Memory: only pixels that ever change are kept (61 MB for 51 pictures, 67 MB with the 16 AoTD items; Patrol HQ alone takes 10). So a building should
   leave as many pixels alone as it can. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.
 - Reading all sheets makes the start of the game about 2.5 s longer (51 pictures).
