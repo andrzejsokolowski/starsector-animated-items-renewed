@@ -133,7 +133,7 @@ tasks.register('checkReleaseFiles') {
             }
         }
         // Every item in AnimatedIcon.java needs its sheet, and every sheet its item.
-        def items = (file('src/animateditems/AnimatedIcon.java').getText('UTF-8') =~ /\{"([a-z_]+)", "[a-z_]+", \d+\}/).collect { it[1] }.sort()
+        def items = (file('src/animateditems/AnimatedIcon.java').getText('UTF-8') =~ /\{"([a-z_]+)", "[a-z_]+", \d+(?:, \d+)?\}/).collect { it[1] }.sort()
         def sheets = fileTree('graphics/animated_items_renewed').files.collect { it.name - '.png' }.sort()
         if (items.isEmpty() || items != sheets) problems << "Items ${items} and sheets ${sheets} differ"
         if (problems) throw new GradleException("Release files are not ready:\n  " + problems.join('\n  '))

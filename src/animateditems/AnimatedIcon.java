@@ -18,12 +18,9 @@ final class AnimatedIcon {
 
     private static final int SIZE = 80;
     private static final int COLUMNS = 10;
-    private static final int SHEET = SIZE * COLUMNS;
-    /** The sheet's last cell is the game's own icon, see tools/pack.py. */
-    private static final int ORIGINAL = COLUMNS * COLUMNS - 1;
     private static final int BYTES = SIZE * SIZE * 4;
 
-    /** Special item or trade good id, the game's icon file, frames in the sheet. */
+    /** Special item or trade good id, the game's icon file, frames in the sheet, steps of rest after the last frame. */
     private static final Object[][] ITEMS = {
         {"corrupted_nanoforge", "nanoforge_corrupted", 96},
         {"pristine_nanoforge", "nanoforge_pristine", 96},
@@ -34,20 +31,16 @@ final class AnimatedIcon {
         {"catalytic_core", "catalytic_core", 96},
         {"soil_nanites", "soil_nanites", 96},
         {"biofactory_embryo", "biofactory_embryo", 96},
-        {"fullerene_spool", "fullerene_spool", 72},
+        {"fullerene_spool", "fullerene_spool", 144},
         {"plasma_dynamo", "plasma_dynamo", 96},
         {"cryoarithmetic_engine", "cryoarithmetic_engine", 96},
         {"drone_replicator", "combat_drone_replicator", 96},
         {"dealmaker_holosuite", "holosuite", 96},
         {"alpha_core", "ai_core_alpha", 96},
-        {"ore", "ore", 96},
         {"gamma_core", "ai_core_gamma", 96},
         {"beta_core", "ai_core_beta", 96},
         {"omega_core", "ai_omega_core", 96},
-        {"rare_ore", "rareore", 96},
-        {"metals", "materials", 96},
-        {"rare_metals", "raremetals", 96},
-        {"luxury_goods", "luxurygoods", 96},
+        {"rare_metals", "raremetals", 96, 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */
@@ -58,15 +51,18 @@ final class AnimatedIcon {
     private final int texture;
     private final ByteBuffer[] frames;
     private final ByteBuffer original;
+    /** Steps from one start of the animation to the next: every frame, then the rest. */
+    private final int loop;
     /** The step the mouse came onto the icon, or -1 while the original picture shows. */
     private long startStep = -1;
     private boolean resting = true;
 
-    private AnimatedIcon(String path, int texture, ByteBuffer[] frames, ByteBuffer original) {
+    private AnimatedIcon(String path, int texture, ByteBuffer[] frames, ByteBuffer original, int rest) {
         this.path = path;
         this.texture = texture;
         this.frames = frames;
         this.original = original;
+        this.loop = frames.length + rest;
     }
 
     static List<AnimatedIcon> all() {
@@ -76,7 +72,8 @@ final class AnimatedIcon {
         for (Object[] item : ITEMS) {
             String id = (String) item[0];
             try {
-                AnimatedIcon icon = load(id, "graphics/icons/cargo/" + item[1] + ".png", (Integer) item[2]);
+                AnimatedIcon icon = load(id, "graphics/icons/cargo/" + item[1] + ".png", (Integer) item[2],
+                        item.length > 3 ? (Integer) item[3] : 0);
                 if (icon != null) loaded.add(icon);
             } catch (Exception e) {
                 LOG.error("Animated Items - Renewed: " + id + " stays still", e);
@@ -87,7 +84,7 @@ final class AnimatedIcon {
         return loaded;
     }
 
-    private static AnimatedIcon load(String id, String iconPath, int count) throws Exception {
+    private static AnimatedIcon load(String id, String iconPath, int count, int rest) throws Exception {
         if (!iconPath.equals(iconOf(id))) return replaced(id);
         SpriteAPI icon = Global.getSettings().getSprite(iconPath);
         if (Math.round(icon.getWidth()) != SIZE || Math.round(icon.getHeight()) != SIZE) return replaced(id);
@@ -95,13 +92,15 @@ final class AnimatedIcon {
         String sheetPath = "graphics/animated_items_renewed/" + id + ".png";
         Global.getSettings().loadTexture(sheetPath);
         Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
-        ByteBuffer original = cell(sheet, ORIGINAL);
+        // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
+        int rows = Math.max(COLUMNS, count / COLUMNS + 1);
+        ByteBuffer original = cell(sheet, rows, rows * COLUMNS - 1);
         if (!sameIcon(new Pixels(icon).cell(0, 0), original)) return replaced(id);
 
         ByteBuffer[] frames = new ByteBuffer[count];
-        for (int i = 0; i < count; i++) frames[i] = cell(sheet, i);
+        for (int i = 0; i < count; i++) frames[i] = cell(sheet, rows, i);
         Global.getSettings().unloadTexture(sheetPath);
-        return new AnimatedIcon(iconPath, icon.getTextureId(), frames, original);
+        return new AnimatedIcon(iconPath, icon.getTextureId(), frames, original, rest);
     }
 
     private static String iconOf(String id) {
@@ -117,8 +116,8 @@ final class AnimatedIcon {
     }
 
     /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */
-    private static ByteBuffer cell(Pixels sheet, int index) {
-        return sheet.cell(index % COLUMNS * SIZE, SHEET - (index / COLUMNS + 1) * SIZE);
+    private static ByteBuffer cell(Pixels sheet, int rows, int index) {
+        return sheet.cell(index % COLUMNS * SIZE, (rows - index / COLUMNS - 1) * SIZE);
     }
 
     /** Allows for small differences: some setups compress textures. */
@@ -137,14 +136,14 @@ final class AnimatedIcon {
     /** Always moving. */
     void show(long step) {
         startStep = -1;
-        put(frames[(int) (step % frames.length)]);
+        putFrame(step);
         resting = false;
     }
 
     /** Moving because the mouse is on it: begins with the first frame. */
     void showFromStart(long step) {
         if (startStep < 0) startStep = step;
-        put(frames[(int) ((step - startStep) % frames.length)]);
+        putFrame(step - startStep);
         resting = false;
     }
 
@@ -154,6 +153,10 @@ final class AnimatedIcon {
         if (resting) return;
         put(original);
         resting = true;
+    }
+
+    private void putFrame(long step) {
+        put(frames[Math.min((int) (step % loop), frames.length - 1)]);
     }
 
     private void put(ByteBuffer pixels) {

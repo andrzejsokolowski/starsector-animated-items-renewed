@@ -18,7 +18,7 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 ## How it works
 
 - `tools/*.py` paint 72 or 96 frames of 80x80 per item over the game's icon (24 frames a second, seamless loops) into
-  `build/frames`; `tools/pack.py [ids]` packs them as 800x800 sheets in `graphics/animated_items_renewed`. The last cell of a
+  `build/frames`; `tools/pack.py [ids]` packs them as sheets, ten 80x80 cells a row, at least ten rows, in `graphics/animated_items_renewed`. The last cell of a
   sheet is the game's own icon.
 - `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
   about half a second at the first campaign start of a session, 34 MB of memory.
@@ -36,3 +36,7 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 - An item added here needs its row in `AnimatedIcon.ITEMS`, its row in `tools/pack.py` and its sheet. The build checks
   that rows and sheets agree.
 - Under Fast Rendering, reading pixels back works for these few reads at the start. Never do it every frame.
+- A fourth value in an `AnimatedIcon.ITEMS` row is the rest: steps the last frame stays before the loop starts again.
+- Art rules from the author's grades (2026-12-29): no glint as a stand-in for goods where nothing moves (ore, metals, luxury
+  goods stay still; only transplutonics keep it), do not spin things that are not wheels, and turning parts need their
+  real geometry (the bore's rings have different centers).

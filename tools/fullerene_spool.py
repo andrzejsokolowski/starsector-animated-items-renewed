@@ -3,7 +3,7 @@ import numpy as np, os
 from PIL import Image, ImageDraw
 BUILD=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'build')
 for d in ('frames','preview'): os.makedirs(os.path.join(BUILD,d),exist_ok=True)
-N=72; K=4; TURNS=2
+N=144; K=4; TURNS=2
 src=np.asarray(Image.open('D:/Games/StarSector0985/starsector-core/graphics/icons/cargo/fullerene_spool.png').convert('RGBA')).astype(float)
 def mask(poly,k=K):
     m=Image.new('L',(80*k,80*k)); ImageDraw.Draw(m).polygon([(x*k,y*k) for x,y in poly],fill=255); return np.asarray(m)/255.
@@ -88,4 +88,4 @@ for i,f in enumerate((0,3,6,18,30,42,60)): sheet.paste(big(out[f]),(480*((i+1)%4
 sheet.save(BUILD+'/preview/fullerene_spool.png'); np.save(BUILD+'/frames/fullerene_spool.npy',np.stack(out))
 vis=np.zeros((80,80),bool)
 for o in out: vis|=np.any(o!=src.astype('uint8'),-1)
-print('pixels that ever change',vis.sum(),'loop jump',np.abs(out[-1].astype(int)-out[0]).mean(),'steps',*(round(np.abs(out[i+1].astype(int)-out[i]).mean(),2) for i in (0,1,35,69,70)))
+print('pixels that ever change',vis.sum(),'loop jump',np.abs(out[-1].astype(int)-out[0]).mean(),'steps',*(round(np.abs(out[i+1].astype(int)-out[i]).mean(),2) for i in (0,1,70,141,142)))

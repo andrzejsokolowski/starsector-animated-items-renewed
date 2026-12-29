@@ -2,18 +2,18 @@
 
     python tools/pack.py [item ids...]
 
-The last cell (99) holds the game's own icon. The mod compares it with the loaded icon, and leaves the icon
+Longer items get more rows. The last cell holds the game's own icon. The mod compares it with the loaded icon, and leaves the icon
 alone when another mod has replaced it.
 """
 import os, sys
 import numpy as np
 from PIL import Image
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ICONS='D:/Games/StarSector0985/starsector-core/graphics/icons/cargo/'
-ITEMS=dict(alpha_core='ai_core_alpha',ore='ore',gamma_core='ai_core_gamma',beta_core='ai_core_beta',omega_core='ai_omega_core',rare_ore='rareore',metals='materials',rare_metals='raremetals',luxury_goods='luxurygoods',corrupted_nanoforge='nanoforge_corrupted',pristine_nanoforge='nanoforge_pristine',synchrotron='synchrotron_core',orbital_fusion_lamp='fusion_lamp',coronal_portal='hypershunt_tap',mantle_bore='terraforming_bore',catalytic_core='catalytic_core',soil_nanites='soil_nanites',biofactory_embryo='biofactory_embryo',fullerene_spool='fullerene_spool',plasma_dynamo='plasma_dynamo',cryoarithmetic_engine='cryoarithmetic_engine',drone_replicator='combat_drone_replicator',dealmaker_holosuite='holosuite')
+ITEMS=dict(alpha_core='ai_core_alpha',gamma_core='ai_core_gamma',beta_core='ai_core_beta',omega_core='ai_omega_core',rare_metals='raremetals',corrupted_nanoforge='nanoforge_corrupted',pristine_nanoforge='nanoforge_pristine',synchrotron='synchrotron_core',orbital_fusion_lamp='fusion_lamp',coronal_portal='hypershunt_tap',mantle_bore='terraforming_bore',catalytic_core='catalytic_core',soil_nanites='soil_nanites',biofactory_embryo='biofactory_embryo',fullerene_spool='fullerene_spool',plasma_dynamo='plasma_dynamo',cryoarithmetic_engine='cryoarithmetic_engine',drone_replicator='combat_drone_replicator',dealmaker_holosuite='holosuite')
 for item,icon in ITEMS.items():
     if sys.argv[1:] and item not in sys.argv[1:]: continue
-    a=np.load(f'{ROOT}/build/frames/{item}.npy'); assert a.shape[1:]==(80,80,4) and len(a)<=99
-    s=np.zeros((800,800,4),'uint8')
+    a=np.load(f'{ROOT}/build/frames/{item}.npy'); assert a.shape[1:]==(80,80,4)
+    rows=max(10,-(-(len(a)+1)//10)); s=np.zeros((rows*80,800,4),'uint8')
     for i,f in enumerate(a): s[i//10*80:i//10*80+80,i%10*80:i%10*80+80]=f
-    s[720:,720:]=np.asarray(Image.open(ICONS+icon+'.png').convert('RGBA'))
+    s[-80:,720:]=np.asarray(Image.open(ICONS+icon+'.png').convert('RGBA'))
     p=f'{ROOT}/graphics/animated_items_renewed/{item}.png'; Image.fromarray(s).save(p,optimize=True); print(item,len(a),os.path.getsize(p)//1024,'KB')

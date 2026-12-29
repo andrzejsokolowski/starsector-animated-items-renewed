@@ -1,3 +1,11 @@
+Version 0.5.0 (2026-12-29)
+- Autonomous Mantle Bore: the whole cutter head turns, ring inside ring.
+- Fullerene Spool: winds at half the speed.
+- Plasma Dynamo: lightning jumps from the hoop into the center, nothing spins.
+- Cryoarithmetic Engine: frost grows and thaws, cold mist sinks, nothing spins.
+- Transplutonics: the glint is slower and comes half as often.
+- Ore, transplutonic ore, metals and luxury goods no longer glint.
+
 Version 0.4.0 (2026-12-29)
 - The Gamma, Beta and Omega Cores move.
 - Transplutonic ore, metals, transplutonics and luxury goods glint.
