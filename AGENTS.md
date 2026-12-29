@@ -40,3 +40,5 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 - Art rules from the author's grades (2026-12-29): no glint as a stand-in for goods where nothing moves (ore, metals, luxury
   goods stay still; only transplutonics keep it), do not spin things that are not wheels, and turning parts need their
   real geometry (the bore's rings have different centers).
+- Before painting a new icon: show the author its sprite with an idea and wait for the answer (2026-12-29). Some items stay
+  still (survey data). Everyday goods get one small movement, the rest of the icon does not move.

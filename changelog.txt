@@ -1,3 +1,8 @@
+Version 0.7.0 (2026-12-29)
+- Survey data stays still again.
+- Supplies: only one lamp blinks.
+- Fuel: only the two buttons on the front light up, in turn.
+
 Version 0.6.0 (2026-12-29)
 - The five classes of survey data move, each in its own way.
 - Supplies: tray lights, a running readout, a lock that slides open and shut.

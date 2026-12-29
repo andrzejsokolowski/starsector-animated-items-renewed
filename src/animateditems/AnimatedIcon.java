@@ -41,11 +41,6 @@ final class AnimatedIcon {
         {"beta_core", "ai_core_beta", 96},
         {"omega_core", "ai_omega_core", 96},
         {"rare_metals", "raremetals", 96, 96},
-        {"survey_data_1", "survey_data1", 96},
-        {"survey_data_2", "survey_data2", 96},
-        {"survey_data_3", "survey_data3", 96},
-        {"survey_data_4", "survey_data4", 144},
-        {"survey_data_5", "survey_data5", 144},
         {"supplies", "supplies", 96},
         {"fuel", "fuel", 96},
     };

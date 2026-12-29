@@ -1,7 +1,7 @@
 # Animated Items - Renewed
 
 A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the AI
-cores, survey data, supplies, fuel and transplutonics.
+cores, supplies, fuel and transplutonics.
 
 | Item | What moves |
 | --- | --- |
@@ -24,13 +24,8 @@ cores, survey data, supplies, fuel and transplutonics.
 | Beta Core | The two green chips pulse, signals run along the wiring and the cable |
 | Omega Core | Its rings pulse in turn, light drifts through the crystal, the spines stir |
 | Transplutonics | A bright line travels around the cylinders, then rests |
-| Class I Survey Data | A weak signal: static, torn lines, short dropouts |
-| Class II Survey Data | A scan bar goes down the screen and lights up the grid |
-| Class III Survey Data | A radar beam goes around the planet, echoes light up |
-| Class IV Survey Data | The planet turns |
-| Class V Survey Data | The moon orbits the planet, survey points call in |
-| Supplies | Tray lights, a running readout, a lock that slides open and shut |
-| Fuel | Fuel sways and bubbles in its window, a charge climbs to the cap |
+| Supplies | One lamp on the front blinks |
+| Fuel | The two buttons on the front light up in turn |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 
