@@ -220,19 +220,41 @@ def heavy_industry():
         dots(o,pts,(255,225,170)); return o
     return s,f
 
+def fill(s,m,steps=900):
+    """The picture with the masked part grown over from its edges."""
+    o=s.copy(); w=m[...,None]
+    for c in range(3): o[...,c][m>0]=np.median(s[...,c][blur(m*1.,1.5)*(m<=0)>.02])
+    for _ in range(steps): p=np.pad(o,((1,1),(1,1),(0,0)),mode='edge'); o=np.where(w>0,(p[:-2,1:-1]+p[2:,1:-1]+p[1:-1,:-2]+p[1:-1,2:])/4,s)
+    return o
+
 def spaceport():
-    s=load('spaceport'); lum=s.mean(-1); LX=X+.5; LY=Y+.5
-    # The ship on the right climbs on its flame: the flame flickers, light and smoke run down its trail. Tower lamps blink.
-    side,q,gx,gy=bend([(133,15),(133,30),(132,42),(131,54),(130,66)]); wide=1.6+.075*q; trail=np.exp(-(side/wide)**2)*smooth(0,2,q)*(1-smooth(40,51,q))*smooth(28,60,lum)
-    glow=np.exp(-(((LX-133)/11)**2+((LY-14)/11)**2))*smooth(24,60,lum); flame=np.exp(-(((LX-133)/2.6)**2+((LY-14.5)/3.5)**2))*smooth(120,200,lum); hull=(LY<11.5)*(np.abs(LX-133.5)<2.5)
-    wx=stream(9,30,(1,2,3)); C=((1,3,.5,0.,1.),(2,5,-.8,2.,.8),(3,8,1.1,4.,.6)); b=beat(2,(7,11,16,23)); slow=beat(6,(2,3,5))
-    L=lamps(s,[(8.7,22,2,0),(25,22,2,.5),(77.5,37.5,2,.25),(83.7,37.8,2,.25),(74.5,39.5,2,.25),(105.5,43.7,2,.7),(111,43.3,2,.7),(114,44.3,2,.1),(121,44,2,.1),(13.7,47.6,2,.6),(23,45,2,.6),(27.5,47.5,2,.9),(34.4,46.5,2,.9)])
-    warm=np.array([255,190,105.])
+    s=load('spaceport'); lum=s.mean(-1); LX=X+.5; LY=Y+.5; cx,noz,pad=133.,12.,62.5
+    # The ship on the right really flies: it climbs out of the picture, comes back down on its flame, stands on its pad and lifts off again.
+    # Taken apart once: the sky without it, the round glow, the flame with its trail, the hull. Tower lamps blink.
+    r=np.hypot(LX-cx,LY-15); towers=((LX<123)&(LY>42))|((LX>141)&(LY>42))
+    away=(((r<25)|((np.abs(LX-132)<5+.14*(LY-12))&(LY>12)))&(LY<57)&~towers)*1.; sky=fill(s,away); A=s-sky
+    q=np.arange(26); side=(np.abs(LX-cx)>4)&(LY<32); prof=np.stack([[np.median(A[...,c][side&(np.abs(r-k)<1)]) if (side&(np.abs(r-k)<1)).any() else 0 for k in q] for c in range(3)],-1); prof[:4]=np.maximum(prof[:4],prof[4]); prof=np.maximum.accumulate(np.maximum(prof,0)[::-1])[::-1]*(1-smooth(17,25,q))[:,None]
+    def glow(y): d=np.hypot(LX-cx,LY-y); return np.stack([np.interp(d,q,prof[:,c],right=0) for c in range(3)],-1)
+    hull=((np.abs(LX-133.5)<1.6)&(LY>3.9)&(LY<12))*1.; near=(np.abs(LX-132.6)<3.2+.12*np.clip(LY-14,0,60))*(LY>=11)*(LX>126.5)*(1-smooth(46,55,LY))
+    trail=np.maximum(A-glow(15.),0)*blur(near*1.,.5)[...,None]*(1-hull[...,None]); body=s*hull[...,None]
+    def move(a,dy):
+        y=Y-dy; i=np.floor(y).astype(int); f=y-i; g=lambda j:np.where((j>=0)&(j<H)&True if a.ndim==2 else ((j>=0)&(j<H))[...,None],a[np.clip(j,0,H-1),X.astype(int)],0); f=f if a.ndim==2 else f[...,None]; return g(i)*(1-f)+g(i+1)*f
+    C=((1,6,.0,1.),(2,13,2.,.8),(3,21,4.,.6)); b=beat(2,(17,29,41,53)); slow=beat(6,(3,5,8))
+    L=lamps(s,[(8.7,22,3,0),(25,22,3,.5),(77.5,37.5,3,.25),(83.7,37.8,3,.25),(74.5,39.5,3,.25),(105.5,43.7,3,.7),(111,43.3,3,.7),(114,44.3,3,.1),(121,44,3,.1),(13.7,47.6,3,.6),(23,45,3,.6),(27.5,47.5,3,.9),(34.4,46.5,3,.9)])
+    ground=((LY>56)&(LY<68)&(LX>122)&(LX<151))*smooth(20,70,lum)
+    def height(T):
+        if T>=.8 or T<.074: t=(T-.8)%1; return pad-1250*t*t
+        if T<.16: return -33.
+        if T<.48: u=(T-.16)/.32; return pad-95*(1-u)**2
+        return pad
     def f(T):
-        a=trail*(1-hull); d=.9*wx(q,2*T)*smooth(6,30,q); o=s*(1-a[...,None])+sample(s,X+d,Y)*a[...,None]
-        n=sum(k*np.sin(TAU*(c*q/30-m*T)+v*side+p) for c,m,v,p,k in C)/1.6; z=a*smooth(3,9,q); o*=(1+.2*z*n)[...,None]; o+=(z*np.clip(n,0,2)*22)[...,None]*warm/255
-        o*=(1+(.12*b(T)+.06*slow(T))*glow*(1-hull)+.1*flame*b(T))[...,None]
-        L(o,T); return o
+        y=height(T); dy=y-noz; e=float(1-smooth(.475,.51,T)*(1-smooth(.755,.80,T))); c=float(np.exp(-(max(pad-y,0)/16)**2))*e; k=e*(1+.09*b(T)+.05*slow(T))
+        o=sky.copy(); o+=glow(y+3)*k*(1-.35*(LY>57))[...,None]
+        n=sum(a*np.sin(TAU*(j*(Y-y)/34-m*T)+p) for j,m,p,a in C)/1.7; t=move(trail,dy); o+=t*(k*(1+.22*n*smooth(4,12,Y-y))*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
+        # The flame spreads over the pad when it is close, and lights it.
+        w=5+9*c; g=np.exp(-((LX-cx)/w)**2-((LY-pad+1)/2.2)**2)*c*(1+.2*np.sin(LX*.9-TAU*9*T)+.1*b(T)); o+=g[...,None]*np.array([125,78,34.]); o*=(1+(.13*c-.16*(1-e))*ground)[...,None]
+        h=move(hull,dy)[...,None]; lit=(1-smooth(4,30,np.abs(pad-y)))*np.array([128,112,112.])*(.75+.5*(LX<133.6))[...,None]
+        o=o*(1-h)+(move(body,dy)+lit*h); L(o,T); return o
     return s,f
 
 def gas_giant_mining():
@@ -277,27 +299,48 @@ def cryosanctum():
         dots(o,pts,(215,255,255),tank*(1-wall)); return o
     return s,f
 
+def curve(pts,n=9):
+    """A smooth line through the points."""
+    p=np.array(pts,float); p=np.vstack([2*p[0]-p[1],p,2*p[-1]-p[-2]]); o=[]
+    for a,b,c,d in zip(p,p[1:],p[2:],p[3:]):
+        for t in np.arange(n)/n: o.append(.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3))
+    return np.array(o+[p[-2]])
 def patrol_hq():
     s=load('patrol_hq'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
-    # Patrols leave in long curves: light runs along their trails to the engines. The open hangars glow, their lamps blink one by one.
-    T_=[([(105,70.5),(80,70.5),(62,68),(50,64.5),(40,59)],1.),([(108,76),(80,76.5),(60,74),(44,70.5),(31,66)],1.),([(108,80),(85,82),(65,81),(50,78),(38,74.5)],.9),([(105,87),(85,88),(66,87),(50,84),(30,75.5)],.9),([(60,97),(48,92),(36,87),(26,83)],.9),
-        ([(190,64),(184,70),(178,72.5),(172,73)],.9),([(190,69),(184,75),(176,78),(166,79.5)],.9),([(190,75),(184,79),(177,81),(169,81.5)],.8),([(190,80),(182,83),(172,85),(164,86)],.8)]
-    M=[]
-    for i,(pts,k) in enumerate(T_):
-        d,a=along(pts); M.append((np.exp(-(d/1.7)**2)*smooth(10,45,lum)*k,a,stream(40+i,(60 if i<5 else 36),(1,2,3))))
-    norm=np.maximum(sum(m[0] for m in M),1)
-    door=smooth(120,190,R)*smooth(20,70,R-B)*(LX>66)*(LX<122)*(LY>11)*(LY<66); hot=np.maximum(door,smooth(200,245,lum)*(LX>84)*(LX<122)*(LY>11)*(LY<56)); halo=np.exp(-(((LX-82)/26)**2+((LY-42)/24)**2))*(LX<78)*smooth(14,40,R)*(1-hot)
-    far=(LX-66)/52; g=beat(4,(1,2,3)); 
-    L=lamps(s,[(69.4,6,3,.0),(66,18,3,.12),(67.5,22.8,3,.24),(70,34.2,3,.36),(69.5,44.5,3,.48),(77.3,67.3,3,.6),(110,68,3,.72)],1.7)
+    # Two patrols fly a circuit: in from the right, behind the station, out to the left, round, and home into the hangars.
+    BLUE,GOLD,ORANGE,WHITE=(60,160,255),(255,178,28),(255,118,22),(150,200,255)
+    # Each lane: colour, its way past the right gap and along the painted curve, the turn and the way home, engines of the first and second patrol.
+    lanes=[(BLUE,[(200,57),(190,64),(182,69),(173,73),(158,77),(135,76),(108,69.5),(90,70),(75,69),(60,67.5),(48,64),(39,59),(31,51),(29,41),(36,32.5),(50,29),(66,27),(82,25)],(48,64),(173,73)),
+      (GOLD,[(200,62),(190,69),(178,76),(167,79.5),(155,82),(135,79),(108,75),(80,76),(60,75),(44,71.5),(32.5,66.5),(23,62.5),(14,56),(9,46),(12,35),(24,28),(42,27),(62,25),(82,23)],(32.5,66.5),(167,79.5)),
+      (WHITE,[(200,70),(190,75.5),(184,78.5),(176,81),(158,85),(135,85),(108,82),(90,84),(70,84.5),(54,81.5),(44,78),(35,73),(25,64),(22,53),(29,44.5),(43,42.5),(60,46),(82,51)],(44,78),(176,81)),
+      (ORANGE,[(200,74),(190,78),(177,82.5),(169.5,84.5),(155,87),(135,87),(108,85.5),(90,88),(70,88),(55,85.5),(43,81),(32,76.5),(20,70),(9,60),(5,48),(11,38.5),(27,35),(48,40),(66,46.5),(82,52)],(32,76.5),(169.5,84.5)),
+      (ORANGE,[(200,79),(190,82),(177,85.5),(165,87.5),(150,89),(135,89.5),(108,88.5),(88,90.5),(66,90),(52,86.5),(43,83),(33,78),(23,72),(15,61),(15,50),(24,43),(40,43),(60,49),(82,55)],(43,83),(177,85.5)),
+      (BLUE,[(200,81),(190,84),(180,88),(170,89.5),(155,92),(135,97),(108,101),(80,102),(60,98),(46,92.5),(36,88),(27,83.5),(15,78),(5,68),(1,54),(4,41),(18,33.5),(40,36),(62,45),(82,53)],(27,83.5),(170,89.5))]
+    clean=np.zeros((H,W)); left=(LX<112)&(LY>57); right=(LX>155)&(LY>61); TAIL=84.; ships=[]
+    for n,(col,pts,a,b) in enumerate(lanes):
+        c=curve(pts); d,q=along([tuple(v) for v in c]); k=np.r_[0,np.cumsum(np.hypot(*np.diff(c,axis=0).T))]; at=lambda p:k[np.argmin(np.hypot(c[:,0]-p[0],c[:,1]-p[1]))]
+        painted=(((d<3.6)|(np.hypot(LX-a[0],LY-a[1])<8)|(np.hypot(LX-b[0],LY-b[1])<6))&(left|right)&(LX>12)); clean=np.maximum(clean,painted*1.)
+        home=k[np.argmin(np.abs(c[:,0]-76)+1e3*(k<k[-1]*.7))]; turn=at(min(pts,key=lambda v:v[0]))
+        ships.append((d,q,k[-1]+TAIL,(at(a),at(b)),np.asarray(col,float),home,turn))
+    # The station stays in front of them.
+    edge=157-.29*(LY-60); right=(LX>edge+1)&(LY>60); station=((LX>113)&(LX<=edge+1))|((LX>113)&(LY<=60))|((LX>70)&(LX<=111)&(LY<59+.02*LX)&(lum>70)); station=station&~right; clean=clean*(1-((lum>90)&(LX>96)&(LX<113)&(LY<69)))
+    sky=fill(s,clean); free=(1-blur(station*1.,.45))*np.where(LX<120,1-smooth(99,113,LX),1)
     def f(T):
-        o=s.copy()
-        for m,a,st in M: n=st(a,2*T); m=m/norm; up=np.clip(n,0,2); o*=(1+m*(.55*up+.14*np.minimum(n,0)))[...,None]; o+=(m*up*10*smooth(16,60,lum))[...,None]*(s/np.maximum(s.max(-1,keepdims=True),1))*2
-        w=.6*np.sin(TAU*(1.1*far+2*T))+.5*g(T); o[...,1]*=1+.09*hot*w; o[...,2]*=1+.2*hot*w; o[...,0]*=1+.05*hot*w; o*=(1+.12*halo*g(T))[...,None]
+        o=sky.copy()
+        for d,q,Lp,start,col,home,turn in ships:
+            for p0 in start:
+                z=(p0+T*Lp)%Lp; e=q-z                         # e > 0 is ahead of the engine
+                far=1-.42*smooth(turn-25,home,q); inside=1-smooth(home-3,home+5,q); m=free*inside
+                w=far; hull=np.exp(-(d/(1.05*w))**2)*smooth(.5,2.5,e)*(1-smooth(7*w,13*w,e)); core=np.exp(-(d/(1.25*w))**2-(e/(2.6*w))**2); halo=np.exp(-(d*d+e*e)/(2*(3.6*w)**2)); trail=np.exp(-(d/(1.15*w))**2)*np.exp(np.minimum(e,0)/(23*w))*(e<=0)*smooth(-TAIL,-TAIL+24,e)
+                o+=(m*(hull*.42*far))[...,None]*np.array([190,165,170.]); o+=(m*far)[...,None]*(col*(.62*trail+.17*halo)[...,None]+(col*.85+[45,45,30])*core[...,None])
+        w=.6*np.sin(TAU*(1.1*(LX-66)/52+3*T))+.5*g(T); o[...,1]*=1+.09*hot*w; o[...,2]*=1+.2*hot*w; o[...,0]*=1+.05*hot*w; o*=(1+.12*halo_*g(T))[...,None]
         L(o,T); return o
+    door=smooth(120,190,R)*smooth(20,70,R-B)*(LX>66)*(LX<122)*(LY>11)*(LY<66); hot=np.maximum(door,smooth(200,245,lum)*(LX>84)*(LX<122)*(LY>11)*(LY<56)); halo_=np.exp(-(((LX-82)/26)**2+((LY-42)/24)**2))*(LX<78)*smooth(14,40,R)*(1-hot)
+    g=beat(4,(2,3,5)); L=lamps(s,[(69.4,6,5,.0),(66,18,5,.12),(67.5,22.8,5,.24),(70,34.2,5,.36),(69.5,44.5,5,.48),],1.7)
     return s,f
 
 # Frames in a loop: 24 a second.
-LENGTH=dict(spaceport=144,gas_giant_mining=144,cryosanctum=144,patrol_hq=144,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
+LENGTH=dict(spaceport=240,gas_giant_mining=144,cryosanctum=144,patrol_hq=264,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
 BUILDINGS=dict(refining=refining,heavy_industry=heavy_industry,spaceport=spaceport,gas_giant_mining=gas_giant_mining,cryosanctum=cryosanctum,patrol_hq=patrol_hq,aquaculture=aquaculture,high_command=high_command,light_industry=light_industry,light_industry_low=light_industry_low,light_industry_high=light_industry_high,light_industry_orbital=light_industry_orbital,light_industry_orbital_low=light_industry_orbital_low,light_industry_orbital_high=light_industry_orbital_high)
 if __name__=='__main__':
     for n in ('buildings',): os.makedirs(f'{ROOT}/graphics/animated_items_renewed/{n}',exist_ok=True)
