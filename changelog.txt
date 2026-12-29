@@ -1,3 +1,8 @@
+Version 0.6.0 (2026-12-29)
+- The five classes of survey data move, each in its own way.
+- Supplies: tray lights, a running readout, a lock that slides open and shut.
+- Fuel: the fuel sways and bubbles in its window, a charge climbs through the two ports to the cap.
+
 Version 0.5.0 (2026-12-29)
 - Autonomous Mantle Bore: the whole cutter head turns, ring inside ring.
 - Fullerene Spool: winds at half the speed.

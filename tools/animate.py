@@ -424,13 +424,123 @@ def rare_metals():
         turn=np.arcsin(np.clip((X+.5-cx)/hw,-1,1))/np.pi+.5; pos=np.where(m,[.22,.06,.38][i]+turn*.42-np.where(Y<lid+5,.03,0),pos)
     return glint('raremetals',pos,np.clip((lum-40)/110,0,1)*A,[(23,28),(38,17),(55,30)],(80,85,115),(235,240,255),width=.06,amt=1.,base=.94)
 
-ITEMS=[alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+# ---- survey data: one tablet, five ways to survey. The better the class, the better the equipment.
+GX,GY,GA,GB=42.6,39.,15.4,14.2                                # the planet on the screen
+def tablet(n):
+    s=load('survey_data%d'%n); det=40*36+15*9.3; dx,dy=X+.5-26.5,Y+.5-16.5; u=(dx*36+dy*15)/det; v=(dy*40-dx*9.3)/det     # along and down the screen, 0 to 1
+    scr=smooth(0,.035,u)*smooth(0,.035,1-u)*smooth(0,.035,v)*smooth(0,.035,1-v)*(s[...,3]>200); g=np.hypot((X+.5-GX)/GA,(Y+.5-GY)/GB)
+    fine=np.clip((L(s)-blur(L(s),2.)+3)/28,0,1)*scr; col=s[...,:3][(fine>.8)&(g<1.05)].mean(0); label=scr*box(12,42,24,54)
+    return s,u,v,scr,g,fine,col,label
+def bare(s,m):                                                # the screen without its fine bright lines
+    a=s[...,:3].copy(); r=[(i,j) for i in(-2,-1,0,1,2) for j in(-2,-1,0,1,2)]; lo=np.min([np.roll(L(s),q,(0,1)) for q in r],0); k=np.exp(-np.stack([np.roll(L(s),q,(0,1)) for q in r])/9.)*1.
+    c=sum(np.roll(a,q,(0,1))*k[i][...,None] for i,q in enumerate(r))/k.sum(0)[...,None]; return a*(1-m[...,None])+c*m[...,None]
+def led(o,T,n=1,ph=0.): m=np.exp(-((X+.5-63.8)**2+(Y+.5-44.3)**2)/3.5)*(hue(o)[1]>25); gain(o,m,.35+.9*(((T*n+ph)%1)<.5))
+
+def survey_data_1():
+    """Class I: a weak signal. Static, torn lines, short dropouts."""
+    s,u,v,scr,g,fine,col,label=tablet(1); r=np.random.default_rng(31); snow=r.random((96,80,80)); row=np.floor(v*19).astype(int); tear=[(10,5),(38,7),(44,3),(71,6)]
+    shift=r.uniform(-1,1,(96,40)); num=np.clip((L(s)-105)/60,0,1)*label
+    def f(T):
+        k=int(round(T*N))%N; o=s.copy(); on=max([1. if a<=k<a+n else 0. for a,n in tear]); j=k//2
+        dx=scr*on*np.where(np.abs(shift[j%96][np.clip(row,0,39)])>.45,shift[j%96][np.clip(row,0,39)]*3.6,0.); w=warp(s,dx,dx*.23); m=(scr*(warp(np.dstack([s[...,:3],scr*255]),dx,dx*.23)[...,3]>250))[...,None]; o[...,:3]=o[...,:3]*(1-m)+w[...,:3]*m
+        weak=.5*bump(2*T-.3,.10)+.35*bump(3*T,.07); gain(o,scr*(1-.6*label),.94-.30*weak-.08*on+.05*np.sin(TAU*(v*9.5+3*T)))
+        n=snow[k//3*3]; light(o,scr*(1-.6*label)*(n>.93-.05*on-.05*weak),(105,72,84),.30+.35*on+.30*weak); light(o,scr*bump(v-T*2,.05),(60,25,35),.8)
+        light(o,num,(120,90,100),1.0*(((T*4)%1)<.5)-.15); led(o,T,4); return o
+    return s,f
+
+def survey_data_2():
+    """Class II: a scan bar goes down the screen, the grid lights up behind it and fades."""
+    s,u,v,scr,g,fine,col,label=tablet(2); num=np.clip((L(s)-110)/60,0,1)*label; inside=1-smooth(.96,1.04,g)
+    def f(T):
+        o=s.copy(); at=-.12+1.24*min(T/.72,1.); past=np.clip(at-v,0,9); fade=1-smooth(.80,1.,T); lit=(v<at)*np.exp(-past/.55)*fade
+        gain(o,scr*fine*(1-label),.62+.5*lit+.30*(1-fade)); gain(o,scr*(1-fine),.90); light(o,fine*lit*(1-label),col*.38,1.)
+        bar=np.exp(-((v-at)/.016)**2)*(T<.74); light(o,scr*bar,col*.75+30,1.); light(o,scr*np.where(v<at,np.exp(-past/.07),0)*(T<.74),col*.32,1.); light(o,inside*bar,col*.4,1.)
+        light(o,num,(70,65,40),bump(T-.82,.07)+bump(T-.95,.05)); led(o,T,2); return o
+    return s,f
+
+def survey_data_3():
+    """Class III: a radar beam goes round the planet, echoes light up where it passes."""
+    s,u,v,scr,g,fine,col,label=tablet(3); a=np.arctan2((Y+.5-GY)/GB,(X+.5-GX)/GA)/TAU; inside=1-smooth(.97,1.05,g); num=np.clip((L(s)-110)/60,0,1)*label
+    E=[(34.5,33,1.),(47.5,31.5,.8),(51.5,44,1.),(38,46.5,.9),(44.5,38,.7)]; pa=[np.arctan2((y-GY)/GB,(x-GX)/GA)/TAU for x,y,_ in E]
+    def f(T):
+        o=s.copy(); lag=(2*T-a)%1; beam=np.exp(-lag/.012)+np.exp(-(1-lag)/.006); tail=np.exp(-lag/.16)
+        gain(o,inside,.74+.30*tail); light(o,inside*tail,col*.30,1.); light(o,inside*beam*smooth(0,.12,g),col*.65,1.); light(o,inside*fine*tail,col*.25,1.)
+        for (x,y,b),q in zip(E,pa):
+            d=(2*T-q)%1; k=np.exp(-d/.22)*b; r2=(X+.5-x)**2+(Y+.5-y)**2; light(o,np.exp(-r2/1.6),(215,255,215),k); light(o,np.exp(-((np.sqrt(r2)-9*d)/.8)**2)*inside*(d<.4),col*.45,1-d/.4)
+        light(o,np.exp(-((X+.5-GX)**2+(Y+.5-GY)**2)/2.),col*.5,1.); light(o,num,(50,80,50),.5*wave(T,2)); led(o,T,2,.25); return o
+    return s,f
+
+def survey_data_4():
+    """Class IV: a live model, the planet turns under the grid."""
+    s,u,v,scr,g,fine,col,label=tablet(4); k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k; c,q=np.cos(.23),np.sin(.23); num=np.clip((L(s)-115)/60,0,1)*label
+    dx,dy=(x-GX)/GA,(y-GY)/GB; p=dx*c+dy*q; h=-dx*q+dy*c; R=np.hypot(p,h); z=np.sqrt(np.clip(1-np.minimum(R,.999)**2,0,1)); b=.34
+    lat=np.arcsin(np.clip(h*np.cos(b)-z*np.sin(b),-1,1)); lon=np.arctan2(p,z*np.cos(b)+h*np.sin(b))
+    down=lambda w:w.reshape(80,k,80,k).mean((1,3)); diff=lambda w:np.hypot((np.roll(w,-1,1)-np.roll(w,1,1)+np.pi)%TAU-np.pi,(np.roll(w,-1,0)-np.roll(w,1,0)+np.pi)%TAU-np.pi)*k/2
+    gn,gt=diff(lon),diff(lat); disc=down((R<.93).astype(float)); left=1-smooth(41,50,X); clean=bare(s,smooth(.02,.2,fine)*(g<.95)*(1-smooth(46,51,X)))
+    def lines(w,gr,st,wd): d=np.abs((w/st+.5)%1-.5)*st/np.maximum(gr,1e-3); return np.clip((wd-d)*2.4+.5,0,1)
+    par=lines(lat,gt,TAU/14,.42); hc=np.maximum(clean,0); r=np.random.default_rng(5); W=[(4*int(r.integers(1,4)),r.uniform(2,5),r.uniform(0,TAU),r.uniform(0,TAU)) for _ in range(7)]
+    def f(T):
+        o=s.copy(); turn=TAU/4*T; m=np.maximum(lines(lon-turn,gn,TAU/12,.45)*(np.abs(lat)<1.2),par); m=down(m*(R<.96)); land=sum(np.sin(kk*(lon-turn)+a1+np.sin(ll*lat+a2)*1.3) for kk,ll,a1,a2 in W)/2.2; land=down(np.clip(land,-1,1.3)*(R<.96))
+        w=disc[...,None]; body=hc*(1+.30*land*(1-.35*left))[...,None]+(col*.20)[None,None]*np.clip(land,0,1)[...,None]*(1-left)[...,None]; m=m*(.20+.80*left)
+        body=body*(1-.9*m[...,None])+np.minimum(col*1.12,255)*.9*m[...,None]; o[...,:3]=o[...,:3]*(1-w)+body*w
+        light(o,num,(50,70,80),.5*wave(T,2)); led(o,T,3); return o
+    return s,f,144
+
+def survey_data_5():
+    """Class V: the moon goes round the planet, survey points call in and the find runs down the line to the label."""
+    s,u,v,scr,g,fine,col,label=tablet(5); num=np.clip((L(s)-120)/60,0,1)*label; mx,my=28.2,25.; hole=np.hypot(X+.5-mx,Y+.5-my); mc=s[...,:3][hole<2.4].mean(0); clean=s.copy()
+    away=((hole>5.2)&(hole<9)&(g>1.1)&(scr>.9)&(L(s)<130)).astype(float)+1e-6; fill=np.stack([blur(s[...,c]*away,3.)/blur(away,3.) for c in range(3)],-1); q=(1-smooth(4.3,5.2,hole))*scr*(g>1.03); clean[...,:3]=s[...,:3]*(1-q[...,None])+fill*q[...,None]
+    e=np.array([mx-40.8,my-38.]); A=np.hypot(*e); e=e/A; n=np.array([-e[1],e[0]]); P=[(33.5,34,.05),(50,34.5,.30),(37,46,.55),(48.5,46,.80)]; inside=1-smooth(.95,1.03,g)
+    lead=box(22,40,29,45)*fine; k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k; down=lambda w:w.reshape(80,k,80,k).mean((1,3)); gh=np.hypot((x-GX)/GA,(y-GY)/GB)
+    def f(T):
+        o=clean.copy(); th=TAU*T; cx,cy=np.array([40.8,38.])+e*A*np.cos(th)+n*6.*np.sin(th); front=np.sin(th)>0; size=3.4*(1+.16*np.sin(th)); d=np.hypot(x-cx,y-cy)
+        vis=np.ones_like(d) if front else (gh>1.03).astype(float); dark=down(np.clip((size+1.1-d)*3,0,1)*vis)*scr; m=down(np.clip((size-d)*3,0,1)*vis)*scr; sh=down(np.clip(.94+.035*((x-cx)*.9-(y-cy)*.4),.8,1.08))
+        o[...,:3]*=(1-.45*dark)[...,None]; o[...,:3]=o[...,:3]*(1-m[...,None])+(mc*1.04*sh[...,None])*m[...,None]; keep=1-dark; light(o,m*fine,col*.22)
+        for px,py,ph in P:
+            a=(T-ph)%1; r2=(X+.5-px)**2+(Y+.5-py)**2
+            if a<.24: light(o,np.exp(-((np.sqrt(r2)-30*a)/.85)**2)*inside*keep,(120,190,255),.9*(1-a/.24))
+            light(o,np.exp(-r2/1.5)*keep,(200,230,255),np.exp(-a/.13)); light(o,lead,(120,140,160),.9*bump((X-22)/14+(a-.13)*6,.16)*(a<.35)); light(o,num,(110,100,110),.75*np.exp(-((a-.22)/.045)**2))
+        led(o,T,3,.5); return o
+    return s,f,144
+
+def supplies():
+    """The container checks its load: tray lights run along, the readout counts, the lock slides."""
+    s=load('supplies'); lum=L(s); A=s[...,3]>200; cy=box(43,38,47,43)*np.clip((s[...,2]-s[...,0]-60)/60,0,1); trays=[box(10,42,18,48),box(27,46,34,52),box(43,49,51,56)]; dim=[b*np.clip((s[...,2]-55)/30,0,1)*np.clip((205-s[...,0])/25,0,1) for b in trays]
+    lamp=np.exp(-((X+.5-39.5)**2+(Y+.5-41.5)**2)/5.); door=box(37,43,42,50)*np.clip((lum-120)/30,0,1); under=[box(10,41,18,51),box(27,45,35,55),box(43,48,52,59)]; r=np.random.default_rng(4); L1,L2=[r.uniform(.15,1,12) for _ in 'ab']
+    red=box(19,31,27,40)*np.clip((s[...,0]-s[...,1]-60)/80,0,1); hold=s.copy(); hold[...,:3]=np.where((box(37,43,42,50)>0)[...,None],np.array([42,40,40.]),s[...,:3])
+    def f(T):
+        o=s.copy(); k=smooth(.60,.66,T)-smooth(.86,.93,T)                                # the lock goes down, then up again
+        for i in range(3):
+            on=smooth(.06+.16*i,.10+.16*i,T)-smooth(.90,.97,T); gain(o,dim[i],.62+.5*on); light(o,dim[i],(105,95,35),on); light(o,under[i]*A*(1-dim[i]),(50,42,12),.6*on)
+        w=hold.copy(); yy=Y-3.*k; seen=box(37,43,42,50)*(yy>=43); j=np.clip(yy,0,78.99); src=sample(s[...,:3],X,j); w[...,:3]=np.where((seen>0)[...,None],src,w[...,:3]); b=box(37,43,42,50)[...,None]; o[...,:3]=o[...,:3]*(1-b)+w[...,:3]*b
+        gain(o,np.clip(lamp*1.4,0,1),.70+.35*wave(T,3)*(1-k)+.35*k,(1,1,1)); light(o,lamp,(-110,40,-90),k); light(o,lamp*A,(60,60,60),.4*wave(T,3)*(1-k))
+        q=int(T*12)%12
+        for y0,tab in ((39,L1),(41,L2)):
+            x1=43+4.2*tab[q]; bar=box(43,y0,48,y0+2)*np.clip((s[...,2]-s[...,0]-60)/60,0,1); gain(o,bar,.35+.75*np.clip(x1-X,0,1)); light(o,bar*np.clip(x1-X,0,1),(30,40,40),.7)
+        return o
+    return s,f
+
+def fuel():
+    """Fuel in the sight glass sways and bubbles; a charge climbs from there through the two ports to the cap."""
+    s=load('fuel'); lum=L(s); A=s[...,3]>200; r,gr,b=hue(s); glass=box(43,52,53,64)*np.clip((r-45)/60,0,1); ports=[(36.8,42.2),(36.8,29.)]; pipe=box(44,20,51,48)*np.clip((lum-95)/60,0,1)*(r<70); cap=box(35,1,45,9)*A
+    rg=np.random.default_rng(8); B=[(rg.uniform(45.,51.5),rg.random(),int(rg.integers(1,4))) for _ in range(8)]; ring=[np.exp(-((np.hypot(X+.5-x,Y+.5-y)-4.4)/.9)**2)*A for x,y in ports]; disc=[blob(x-.5,y-.5,3.7,1.)*A for x,y in ports]; n=flow(3,7,4,-14,churn=2)
+    def f(T):
+        o=s.copy(); top=55.6+.7*np.sin(TAU*2*T)+(X-48.5)*.30*np.sin(TAU*T)+.35*np.sin(TAU*(X/5-2*T)); wet=np.clip(Y+.5-top+.5,0,1); edge=np.exp(-((Y+.5-top)/.75)**2); c0=bump(2*T,.13)
+        gain(o,glass,.42+.62*wet+.10*wet*n(T),(.8,1.4,1.4)); light(o,glass*wet,(75,34,14),.30+.55*c0+.25*np.clip(n(T),0,1)); light(o,glass*edge,(110,95,70),.9)
+        for x,ph,m in B:
+            v=(m*T+ph)%1; y=63-v*8.5; k=np.exp(-((X+.5-x-.5*np.sin(TAU*(v*2+ph)))**2+(Y+.5-y)**2)/.42)*np.sin(np.pi*v); light(o,k*glass*wet,(150,130,100),.95)
+        for i in (0,1):
+            c=bump(2*T-.16-.14*i,.11); gain(o,disc[i],.88+.10*c); light(o,disc[i],(70,95,60),.95*c); light(o,ring[i],(90,55,20),.8*c)
+        light(o,pipe*bump((48-Y)/62-2*T+.05,.07),(110,75,55),1.); light(o,cap,(80,75,60),.8*bump(2*T-.46,.09)); light(o,A*np.exp(-((X-48)**2+(Y-58)**2)/110)*(1-glass),(60,8,0),.75*c0); return o
+    return s,f
+
+ITEMS=[survey_data_1,survey_data_2,survey_data_3,survey_data_4,survey_data_5,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:
         n=fn.__name__
         if names and n not in names: continue
-        s,f=fn(); out=np.stack([np.clip(f(i/N)+.5,0,255).astype('uint8') for i in range(N)]); np.save(ROOT+f'/build/frames/{n}.npy',out)
+        s,f,*n_=fn(); count=n_[0] if n_ else N; out=np.stack([np.clip(f(i/count)+.5,0,255).astype('uint8') for i in range(count)]); np.save(ROOT+f'/build/frames/{n}.npy',out)
         show=lambda a:(lambda bg:(bg.alpha_composite(Image.fromarray(a.astype('uint8'))),bg.resize((480,480),0).convert('RGB'))[1])(Image.new('RGBA',(80,80),(8,24,34,255)))
         sh=Image.new('RGB',(1920,480))
         for i,a in enumerate([s,out[4],out[28],out[60]]): sh.paste(show(a),(480*i,0))
