@@ -1,7 +1,7 @@
 # Animated Items - Renewed
 
 A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the AI
-cores, supplies, fuel and transplutonics.
+cores, supplies, fuel, transplutonics and six special items.
 
 | Item | What moves |
 | --- | --- |
@@ -26,6 +26,12 @@ cores, supplies, fuel and transplutonics.
 | Transplutonics | A bright line travels around the cylinders, then rests |
 | Supplies | One lamp on the front blinks |
 | Fuel | The two buttons on the front light up in turn |
+| Planetkiller | The red nose slowly glows and dims |
+| Janus Device | Text scrolls up its small screen |
+| Wormhole Anchor | The ball in the middle pulses, the three small eyes answer |
+| Wormhole Scanner | A charge builds up, then a spark runs out between the blades |
+| Fragment Fabricator | The light in its mouth flickers |
+| Threat Processing Unit | Green light runs along the lines into the ring, lamps blink |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 

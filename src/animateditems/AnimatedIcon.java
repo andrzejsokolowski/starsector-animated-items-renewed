@@ -43,6 +43,12 @@ final class AnimatedIcon {
         {"rare_metals", "raremetals", 96, 96},
         {"supplies", "supplies", 96},
         {"fuel", "fuel", 96},
+        {"planetkiller", "planetkiller", 96},
+        {"janus", "janus_device", 96},
+        {"wormhole_anchor", "wormhole_anchor", 96},
+        {"wormhole_scanner", "wormhole_scanner", 96},
+        {"fragment_fabricator", "fragment_fabricator", 96},
+        {"threat_processing_unit", "threat_processing_unit", 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */

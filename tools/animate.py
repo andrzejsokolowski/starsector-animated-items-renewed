@@ -439,7 +439,74 @@ def fuel():
         return o
     return s,f
 
-ITEMS=[supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def over(o,m,col):                                           # paints light onto empty pixels too
+    m=np.clip(m,0,1); a=o[...,3]/255; n=m+a*(1-m); q=np.maximum(n,1e-3)[...,None]
+    o[...,:3]=(np.asarray(col,float)*m[...,None]+o[...,:3]*(a*(1-m))[...,None])/q; o[...,3]=n*255
+
+def planetkiller():
+    """The red nose glows and dims, slowly."""
+    s=load('planetkiller'); r,_,_=hue(s); nose=smooth(44,62,X)*np.clip(r/45,0,1)*(s[...,3]>150); tip=nose*smooth(56,74,X)
+    def f(T): o=s.copy(); k=.5-.5*np.cos(TAU*T); gain(o,nose,.50+.62*k,(.75,1.15,1.15)); light(o,tip,(60,14,8),k); return o
+    return s,f
+
+def janus():
+    """New lines of text scroll up the small screen."""
+    s=load('janus_device'); r=np.random.default_rng(12); edge=13.2-(Y-7)*.42; tilt=(X-13)*.2; area=smooth(-.6,.4,X-edge)*(1-smooth(22.2,23.4,X+(Y-7)*.35))*smooth(5.6,6.6,Y-tilt)*(1-smooth(12.9,13.6,Y-tilt))
+    dark=((L(s)<62)&(box(10,6,26,15)>0)).astype(float)+1e-6; back=np.stack([blur(s[...,c]*dark,1.6)/blur(dark,1.6) for c in range(3)],-1)
+    text=[(0,5,6.5,8.5),(1,8,0,0),(0,3,4.5,9),(1,6,0,0),(0,8.5,0,0),(1,3.5,5,7),(0,6,7.5,9),(1,5,0,0)]; pitch=1.95
+    def f(T):
+        o=s.copy(); at=T*8; k=int(at); part=at-k; m=np.zeros((80,80)); up=smooth(0,.22,part)
+        for j in range(-1,4):
+            a0,a1,b0,b1=text[(k+j)%8]; y0=6.8+pitch*(j+1-up); x=X-(13.2-(y0-7)*.42); lim=99 if j<3 else 10*smooth(.25,.95,part); row=np.clip(1.05-np.abs(Y-tilt-y0),0,1)
+            m+=row*(((x>=a0-.3)&(x<a1))|((x>=b0-.3)&(x<b1)))*(x<lim)
+        o[...,:3]=o[...,:3]*(1-area[...,None])+back*area[...,None]; m=(np.clip(m,0,1)*area*.95)[...,None]; o[...,:3]=o[...,:3]*(1-m)+np.array([112,208,192.])*m; return o
+    return s,f
+
+def wormhole_anchor():
+    """The pink ball pulses, then the three small eyes answer one after another."""
+    s=load('wormhole_anchor'); r,g,b=hue(s); pink=np.clip((-g-25)/60,0,1); ball=blob(38.8,32.3,6.3,1.2); eyes=[(49.4,9.6),(55.3,51.6),(15.1,31.6)]; cup=blob(39,31,12,3)*(1-ball)
+    spots=[np.clip(pink*blob(x,y,3.2,.8),0,1) for x,y in eyes]; rims=[blob(x,y,4.6,1.6)*(1-q) for (x,y),q in zip(eyes,spots)]
+    def f(T):
+        o=s.copy(); k=bump(T-.12,.13); gain(o,ball,.62+.48*k); light(o,ball*np.exp(-((X-38)**2+(Y-32)**2)/18),(60,110,50),k); light(o,cup,(120,25,105),.62*k)
+        for i in (0,1,2): c=bump(T-.42-.15*i,.075); gain(o,spots[i],.45+.65*c); light(o,spots[i],(70,120,70),.9*c); light(o,rims[i],(75,5,65),.8*c)
+        return o
+    return s,f
+
+def wormhole_scanner():
+    """A charge builds up at the base, then a spark runs out along the gap between the blades."""
+    s=load('wormhole_scanner'); r,g,b=hue(s); A=s[...,3]/255; pink=np.clip((-g-8)/45,0,1)*A; base=pink*box(42,60,56,74); core=pink*box(38,36,58,51); r=np.random.default_rng(6); J=r.uniform(-1,1,(16,2,7))
+    P,Q=np.array([41.,37.5]),np.array([5.5,9.]); d=Q-P; ln=np.hypot(*d); e=d/ln; n=np.array([-e[1],e[0]]); u=(X-P[0])*e[0]+(Y-P[1])*e[1]; w=(X-P[0])*n[0]+(Y-P[1])*n[1]
+    def arc(at,half,j):                                        # one jagged thread across the gap
+        q=np.interp(w,np.linspace(-half,half,7),j*1.7); q=q*np.clip(1-(w/half)**2,0,1); return np.clip(1.15-np.abs(u-at-q),0,1)*(np.abs(w)<half+.6)
+    def f(T):
+        o=s.copy(); c=smooth(.02,.58,T)*(1-smooth(.62,.72,T)); gain(o,base,.45+.75*c); light(o,base,(70,60,70),c*(.8+.2*np.sin(TAU*T*14))); c2=smooth(.35,.62,T)*(1-smooth(.66,.80,T)); gain(o,core,.62+.45*c2); light(o,core,(50,60,50),c2)
+        go=(T-.62)/.20
+        if 0<go<1:
+            at=ln*go**1.15; half=4.6; fade=min(1,go*8)*min(1,(1-go)*5); k=int(T*96)//2%16
+            glow=np.exp(-((u-at)/3.2)**2-(w/3.4)**2)+.45*np.exp(-np.clip(at-u,0,99)/6)*np.exp(-(w/1.6)**2)*(u<at)*(u>0); over(o,glow*.85*fade,(255,120,250)); light(o,A*np.exp(-((u-at)/4.5)**2-(w/8)**2),(120,45,115),fade)
+            over(o,arc(at,half,J[k,0])*fade,(255,235,255)); over(o,arc(at-3.5,half,J[k,1])*fade*.5,(255,165,250)); over(o,np.exp(-((u-at)**2+w**2)/4.5)*fade,(255,250,255))
+        return o
+    return s,f
+
+def fragment_fabricator():
+    """The light in the mouth flickers, as if something is being made inside."""
+    s=load('fragment_fabricator'); lum=L(s); warm=(s[...,0]+s[...,1])/2-s[...,2]; m=box(13,24,44,52)*np.clip((lum-85)/90,0,1)*np.clip((warm+2)/14,0,1); m*=1-box(22,42,30,60)*(warm<12); deep=blob(28.5,37,8.5,3,1.1)*(lum<70)*box(18,28,38,48); near=blob(28.5,38,19,8,.9)*(1-m)*(1-deep)*(s[...,3]>150)
+    r=np.random.default_rng(17); w=[(int(k),a,ph) for k,a,ph in zip((1,2,3,5,8,13),(.9,.9,.8,.6,.4,.22),r.uniform(0,TAU,6))]; v=lambda T:sum(a*np.sin(TAU*k*T+ph) for k,a,ph in w); q=np.array([v(i/96) for i in range(96)]); lo,hi=q.min(),q.max()
+    def f(T): o=s.copy(); k=s1((v(T)-lo)/(hi-lo)); gain(o,m,.62+.44*k,(.9,.95,1.25)); light(o,m,(20,18,2),k); light(o,deep,(66,60,23),k**1.4); light(o,near,(17,15,5),k); return o
+    return s,f
+
+def threat_processing_unit():
+    """Green light runs along the lines into the ring, the small lamps blink."""
+    s=load('threat_processing_unit'); R,G,B=s[...,0],s[...,1],s[...,2]; lamps=[(32.5,11.5,2,1.6),(45,14.3,2.6,1.6),(58.3,31.6,2.6,1.8),(58.7,39.8,4.2,1.8),(11,46,2.6,1.6),(39.5,61.3,2.6,1.6)]
+    green=np.clip((G-np.maximum(R*.98,B)-3)/22,0,1)*(s[...,3]>150); line=np.clip((G-B-25)/35,0,1)*(G>=R-6)*(s[...,3]>150); spots=[blob(x,y,a,.8,b/a)*green for x,y,a,b in lamps]; rest=np.clip(np.maximum(green,line)*(1-sum(spots)),0,1)
+    d=np.hypot(X-39,Y-40); ring=rest*(1-smooth(17.5,19.5,d)); run=rest-ring; out=np.clip((d-18)/16,0,1.1)
+    def f(T):
+        o=s.copy(); p=bump(2*T+out*.62,.12); arrive=bump(2*T-.10,.16); gain(o,run,.55+.55*p); light(o,run,(55,110,50),p); gain(o,ring,.62+.42*arrive); light(o,ring,(35,75,40),.8*arrive)
+        for i,q in enumerate(spots): c=smooth(.35,.65,wave(T,(2,1,2,1,2,1)[i],i*.37)); gain(o,q,.35+.72*c); light(o,q,(35,70,35),.8*c)
+        return o
+    return s,f
+
+ITEMS=[planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:

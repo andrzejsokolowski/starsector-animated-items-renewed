@@ -1,3 +1,11 @@
+Version 0.8.0 (2026-12-29)
+- Planetkiller: the red nose slowly glows and dims.
+- Janus Device: text scrolls up its small screen.
+- Wormhole Anchor: the ball in the middle pulses, the three small eyes answer one after another.
+- Wormhole Scanner: a charge builds up at the base, then a spark runs out between the blades.
+- Fragment Fabricator: the light in its mouth flickers.
+- Threat Processing Unit: green light runs along the lines into the ring, the small lamps blink.
+
 Version 0.7.0 (2026-12-29)
 - Survey data stays still again.
 - Supplies: only one lamp blinks.
