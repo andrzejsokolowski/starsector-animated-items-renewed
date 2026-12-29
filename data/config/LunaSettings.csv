@@ -39,10 +39,12 @@ aci_item_wormhole_anchor,Wormhole Anchor,Boolean,true,,,,,Items
 aci_item_wormhole_scanner,Wormhole Scanner,Boolean,true,,,,,Items
 aci_building_aquaculture,Aquaculture,Boolean,true,,,,,Buildings
 aci_building_cryosanctum,Cryosanctum,Boolean,true,,,,,Buildings
+aci_building_farming,Farming,Boolean,true,,,,,Buildings
 aci_building_heavyindustry,Heavy Industry,Boolean,true,,,,,Buildings
 aci_building_highcommand,High Command,Boolean,true,,,,,Buildings
 aci_building_lightindustry,Light Industry,Boolean,true,,,,,Buildings
-aci_building_mining,Mining (gas giants),Boolean,true,,,,,Buildings
+aci_building_megaport,Megaport,Boolean,true,,,,,Buildings
+aci_building_mining,Mining,Boolean,true,,,,,Buildings
 aci_building_patrolhq,Patrol HQ,Boolean,true,,,,,Buildings
 aci_building_refining,Refining,Boolean,true,,,,,Buildings
 aci_building_spaceport,Spaceport,Boolean,true,,,,,Buildings

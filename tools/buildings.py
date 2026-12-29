@@ -8,7 +8,7 @@ Sheet: ten cells a row, at least ten rows, frame 0 top left, the last cell holds
 """
 import os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PICTURES='D:/Games/StarSector0985/starsector-core/graphics/icons/industry/'
 W,H,N=190,95,96; TAU=2*np.pi
@@ -227,6 +227,27 @@ def fill(s,m,steps=900):
     for _ in range(steps): p=np.pad(o,((1,1),(1,1),(0,0)),mode='edge'); o=np.where(w>0,(p[:-2,1:-1]+p[2:,1:-1]+p[1:-1,:-2]+p[1:-1,2:])/4,s)
     return o
 
+def puffs(o,T,P,SEC,cx,pad,y,k,lump,cols,K=1.,front=None):
+    """Real smoke. Each puff (when 0..1, engine height, sideways, size, roll, life in s, phase) leaves the engine, slows down and stays
+    in the air where it is; it curls, widens, thins out and rolls outwards on the pad. y, k: the flame that lights it. K: scale."""
+    LX,LY=X+.5,Y+.5; HOT,MID,OLD=cols; live=sorted(((((T-p[0])%1)*SEC,p) for p in P),key=lambda v:-v[0])
+    for age,(T0,y0,jx,big,out,life,ph) in live:
+        if age>=life: continue
+        u=age/life; run=(9.5*big)*(1-np.exp(-age/.32))*K; py=y0+3*K+run; over=max(py-(pad-1.2),0); py-=over; roll=over*out*(1-np.exp(-age/.5)); rad=((1.05+1.75*age**.62)*K+.10*over)*(.8+.25*big)
+        curl=min(age,3.)*(.8*np.sin(py/(6.5*K)+TAU*3*T)+.5*np.sin(py/(3.4*K)-TAU*5*T+1.3)+.55*np.sin(TAU*2*T+ph))*K; px=cx+jx*(1+age)*K+roll+curl-1.0*age*K; py-=(1.1*K+.28*min(over,8))*age*(.65+.6*np.sin(ph))+.25*over*u
+        a=.47*big*smooth(0,.06,age)*(1-u)**1.35/(1+(rad/(2.7*K))**1.25)*(1+.10*min(over,8))
+        x0,x1,z0,z1=int(max(px-2*rad-1,0)),int(min(px+2*rad+2,W)),int(max(py-2*rad-1,0)),int(min(py+2*rad+2,H))
+        if x0>=x1 or z0>=z1: continue
+        Q=(slice(z0,z1),slice(x0,x1)); dx,dz=(LX[Q]-px)/rad,(LY[Q]-py)/rad; m=(1-smooth(.35,1.45,np.hypot(dx,dz)))*a*(1-smooth(pad+1,pad+4,LY[Q]))
+        c=HOT*(1-smooth(0,.35,np.array(age)))+MID*smooth(0,.35,np.array(age)); c=c+(OLD-c)*smooth(.35,1.9,np.array(age)); m=m*(1+lump[Q]*min(age*1.6,.75))
+        if front is not None: m=m*front[Q]
+        fx,fy=cx-px,y+4*K-py; far=np.hypot(fx,fy)+1e-3; shine=k*np.exp(-(far/(15*K))**2); side=(dx*fx+dz*fy)/far      # the flame lights the side that faces it
+        c=c*(1+.16*(-dz))[...,None]+np.array([120,80,38.])*(shine*(.75+.45*np.clip(side,-1,1)))[...,None]
+        o[Q]=o[Q]*(1-m[...,None])+c*m[...,None]
+def inside(pts,soft=.5):
+    """1 inside the polygon, 0 outside."""
+    im=Image.new('L',(W*4,H*4)); ImageDraw.Draw(im).polygon([(x*4,y*4) for x,y in pts],fill=255); m=np.asarray(im).reshape(H,4,W,4).mean((1,3))/255.; return blur(m,soft) if soft else m
+
 def spaceport():
     s=load('spaceport'); lum=s.mean(-1); LX=X+.5; LY=Y+.5; cx,noz,pad=133.,12.,62.5
     # The ship on the right really flies: it climbs out of the picture, comes back down on its flame, stands on its pad and lifts off again.
@@ -253,26 +274,11 @@ def spaceport():
         T0=(i+rs.uniform())/760
         if rs.uniform()<burning(T0) and height(T0)>-16: PUFFS.append((T0,height(T0),rs.normal()*.5,rs.uniform(.75,1.3),rs.choice((-1,1))*rs.uniform(.25,1.55),rs.uniform(3.,4.8),rs.uniform(0,TAU)))
     billow=noise(21,7,-6,-22,churn=3); fine=noise(22,3.6,-6,-26,churn=4); HOT,MID,OLD=np.array([255,196,96.]),np.array([150,108,70.]),np.array([80,69,64.])
-    def smoke_at(o,T,y,k):
-        lump=np.clip(billow(T)+.6*fine(T),-1.1,1.1)
-        live=sorted(((((T-p[0])%1)*SEC,p) for p in PUFFS),key=lambda v:-v[0])
-        for age,(T0,y0,jx,big,out,life,ph) in live:
-            if age>=life: continue
-            u=age/life; run=(9.5*big)*(1-np.exp(-age/.32)); py=y0+3+run; over=max(py-(pad-1.2),0); py-=over; roll=over*out*(1-np.exp(-age/.5)); rad=(1.05+1.75*age**.62+.10*over)*(.8+.25*big)
-            curl=min(age,3.)*(.8*np.sin(py/6.5+TAU*3*T)+.5*np.sin(py/3.4-TAU*5*T+1.3)+.55*np.sin(TAU*2*T+ph)); px=cx+jx*(1+age)+roll+curl-1.0*age; py-=(1.1+.28*min(over,8))*age*(.65+.6*np.sin(ph))+.25*over*u
-            a=.47*big*smooth(0,.06,age)*(1-u)**1.35/(1+(rad/2.7)**1.25)*(1+.10*min(over,8))
-            x0,x1,z0,z1=int(max(px-2*rad-1,0)),int(min(px+2*rad+2,W)),int(max(py-2*rad-1,0)),int(min(py+2*rad+2,H))
-            if x0>=x1 or z0>=z1: continue
-            Q=(slice(z0,z1),slice(x0,x1)); dx,dz=(LX[Q]-px)/rad,(LY[Q]-py)/rad; m=(1-smooth(.35,1.45,np.hypot(dx,dz)))*a*(1-smooth(pad+1,pad+4,LY[Q]))
-            c=HOT*(1-smooth(0,.35,np.array(age)))+MID*smooth(0,.35,np.array(age)); c=c+(OLD-c)*smooth(.35,1.9,np.array(age)); m=m*(1+lump[Q]*min(age*1.6,.75))
-            fx,fy=cx-px,y+4-py; far=np.hypot(fx,fy)+1e-3; shine=k*np.exp(-(far/15)**2); side=(dx*fx+dz*fy)/far      # the flame lights the side that faces it
-            c=c*(1+.16*(-dz))[...,None]+np.array([120,80,38.])*(shine*(.75+.45*np.clip(side,-1,1)))[...,None]
-            o[Q]=o[Q]*(1-m[...,None])+c*m[...,None]
     flame_=trail*(1-smooth(17,25,LY))[...,None]
     def f(T):
         y=height(T); dy=y-noz; e=float(1-smooth(.475,.51,T)*(1-smooth(.755,.80,T))); c=float(np.exp(-(max(pad-y,0)/16)**2))*e; k=e*(1+.09*b(T)+.05*slow(T))
         o=sky.copy(); o+=glow(y+3)*k*(1-.35*(LY>57))[...,None]
-        n=sum(a*np.sin(TAU*(j*(Y-y)/34-m*T)+p) for j,m,p,a in C)/1.7; smoke_at(o,T,y,k); t=move(flame_,dy); o+=t*(k*(1+.22*n*smooth(4,12,Y-y))*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
+        n=sum(a*np.sin(TAU*(j*(Y-y)/34-m*T)+p) for j,m,p,a in C)/1.7; puffs(o,T,PUFFS,SEC,cx,pad,y,k,np.clip(billow(T)+.6*fine(T),-1.1,1.1),(HOT,MID,OLD)); t=move(flame_,dy); o+=t*(k*(1+.22*n*smooth(4,12,Y-y))*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
         # The flame spreads over the pad when it is close, and lights it.
         w=5+9*c; g=np.exp(-((LX-cx)/(.7*w))**2-((LY-pad+1)/2.)**2)*c*(1+.2*np.sin(LX*.9-TAU*9*T)+.1*b(T)); o+=g[...,None]*np.array([125,78,34.]); o*=(1+(.13*c-.16*(1-e))*ground)[...,None]
         h=move(hull,dy)[...,None]; lit=(1-smooth(4,30,np.abs(pad-y)))*np.array([128,112,112.])*(.75+.5*(LX<133.6))[...,None]
@@ -361,9 +367,138 @@ def patrol_hq():
     g=beat(4,(2,3,5)); L=lamps(s,[(69.4,6,5,.0),(66,18,5,.12),(67.5,22.8,5,.24),(70,34.2,5,.36),(69.5,44.5,5,.48),],1.7)
     return s,f
 
+def megaport():
+    s=load('megaport'); lum=s.mean(-1); LX=X+.5; LY=Y+.5; SEC=12.
+    # Three of its ships fly in turn: the near one of the Spaceport and two farther ones, each to its own pad behind what stands in front.
+    clear=np.maximum.reduce([inside([(88,-2),(140,-2),(152,12),(163,22),(160,29),(148,28),(139,28),(138.6,58),(120.8,58),(120.8,46),(116.5,36),(115.5,20),(109,16),(103,20),(102,30),(100,42),(98,33),(95.5,30),(92,33),(90.5,41),(88,41)],0)>.5,inside([(66,-2),(89,-2),(89,12),(74,12),(70,4)],0)>.5])
+    away=clear&((np.hypot(LX-133,LY-15)<25)|((np.abs(LX-132)<5+.14*(LY-12))&(LY>12))|(np.hypot(LX-92,LY-2)<15)|((np.abs(LX-92)<3.5))|(np.hypot(LX-124,LY-28)<8)|((np.abs(LX-124.5)<3.5)&(LY>26)))&(LY<56.5)
+    bright=blur((lum>62)*1.,.7)>.12; hole=fill(s,(away|bright)*1.); m_=blur(away*1.,.5)[...,None]*clear[...,None]     # the night behind them: the orange crane must not bleed in
+    sky=s*(1-m_)+hole*m_; A=s-sky; cx,noz=133.,12.; q=np.arange(26); r=np.hypot(LX-cx,LY-15); side=(LX>cx+4)&(LY<27)&(LY>10)&clear
+    prof=np.stack([[np.median(A[...,c][side&(np.abs(r-k)<1)]) if (side&(np.abs(r-k)<1)).any() else 0 for k in q] for c in range(3)],-1); prof[:4]=np.maximum(prof[:4],prof[4]); prof=np.maximum.accumulate(np.maximum(prof,0)[::-1])[::-1]*(1-smooth(17,25,q))[:,None]
+    hull=((np.abs(LX-133.5)<1.6)&(LY>3.9)&(LY<12))*1.; near=(np.abs(LX-132.8)<3.4)*(LY>=11)*(1-smooth(17,25,LY)); body=np.concatenate([s*hull[...,None],hull[...,None]],-1)
+    base=np.stack([np.interp(np.hypot(LX-cx,LY-15.),q,prof[:,c],right=0) for c in range(3)],-1); flame=np.maximum(A-base,0)*blur(near*1.,.5)[...,None]*(1-hull[...,None])
+    COL=np.array([255,205,96.]),np.array([150,116,66.]),np.array([80,72,58.]); billow=noise(21,7,-6,-22,churn=3); fine=noise(22,3.6,-6,-26,churn=4); warm=smooth(20,70,lum)
+    # Each ship: x, pad, scale, when in the round, in front of what it flies, strength of its light.
+    tower=1-inside([(79,12),(88.5,12),(88.5,57),(79,57)],.3); front=blur(np.where(clear|(LY>=56.5)&(LX>120.8)&(LX<151),1.,0.),.35)
+    ships=[(91.3,55.,.72,.62,.8),(124.2,55.5,.55,.27,.75),(133.,62.5,1.,0.,1.)]; F=[]
+    for n,(x,pad,K,when,power) in enumerate(ships):
+        height=lambda T,pad=pad,K=K:(pad-(pad+33*K)*((T-.8)%1/.274)**2) if (T>=.8 or T<.074) else -33.*K if T<.16 else pad-(pad+33*K)*(1-(T-.16)/.32)**2 if T<.48 else pad
+        fire=lambda T:float(1-smooth(.475,.51,T)*(1-smooth(.755,.80,T))); rs=np.random.default_rng(30+n); P=[]
+        for i in range(760):
+            T0=(i+rs.uniform())/760
+            if rs.uniform()<float(1-smooth(.47,.50,T0)*(1-smooth(.765,.79,T0))) and height(T0)>-16*K: P.append((T0,height(T0),rs.normal()*.5,rs.uniform(.75,1.3),rs.choice((-1,1))*rs.uniform(.25,1.55),rs.uniform(3.4,5.4),rs.uniform(0,TAU)))
+        m=front*(smooth(76,90,LX) if n==0 else smooth(104,122,LX)); m=m*(tower if n==0 else 1)
+        F.append((x,pad,K,when,power,height,fire,P,m,beat(2+n,(17,29,41,53)),beat(6+n,(3,5,8))))
+    L=lamps(s,[(82.3,13.2,3,0),(74.7,20,3,.3),(25,22,3,.5),(77.5,37.5,3,.25),(83.7,37.8,3,.25),(74.5,39.5,3,.25),(140,31.8,4,.1),(147,31.5,4,.1),(147.3,39.5,4,.35),(147.3,46,4,.6),(157.3,23.7,3,.6),(162.4,23.6,3,.1),(32.5,44,3,.8),(37,44,3,.8)])
+    def f(T0):
+        o=sky.copy()
+        for x,pad,K,when,power,height,fire,P,m,b,slow in F:
+            T=(T0+when)%1; y=height(T); e=fire(T); c=float(np.exp(-(max(pad-y,0)/(16*K))**2))*e; k=e*(1+.09*b(T)+.05*slow(T))*power; M=m[...,None]
+            d=np.hypot(LX-x,LY-y-3*K)/K; o+=np.stack([np.interp(d,q,prof[:,j],right=0) for j in range(3)],-1)*(k*(1-.35*(LY>pad-5.5)))[...,None]*np.maximum(M,.35*(lum>40)[...,None]*(LX>86)[...,None])
+            puffs(o,T,P,SEC,x,pad,y,k,np.clip(billow(T0)+.6*fine(T0),-1.1,1.1),COL,K,m)
+            u,v=cx-.5+(LX-x)/K,noz-.5+(LY-y)/K; ok=((v>=0)&(v<H-1)&(u>=0)&(u<W-1))[...,None]; o+=sample(flame,u,v)*ok*M*(k*(1-smooth(pad-.5,pad+1.5,LY)))[...,None]
+            g=np.exp(-((LX-x)/(.7*K*(5+9*c)))**2-((LY-pad+1)/(2.*K))**2)*c*(1+.1*b(T)); o+=(g*m)[...,None]*np.array([125,84,36.])*power
+            if K==1.: o*=(1+(.13*c-.16*(1-e))*((LY>56)&(LY<68)&(LX>122)&(LX<151))*warm)[...,None]
+            h=sample(body,u,v)*ok*M; lit=(1-smooth(4*K,30*K,np.abs(pad-y)))*np.array([128,116,104.])*(.75+.5*(LX<x+.6))[...,None]; o=o*(1-h[...,3:])+h[...,:3]+lit*h[...,3:]
+        L(o,T0); return o
+    return s,f
+
+def lights(o,places,T):
+    """Work lamps that burn unevenly: (x, y, size, strength, beat)."""
+    for x,y,size,k,b in places:
+        x0,y0=int(x),int(y); n=int(size*3)+1; Q=(slice(max(y0-n,0),y0+n+1),slice(max(x0-n,0),x0+n+1)); m=(k*b(T)*np.exp(-((X[Q]+.5-x)**2+(Y[Q]+.5-y)**2)/(2*size*size)))[...,None]; m=np.where(m<0,m*(1-smooth(170,235,o[Q].min(-1)))[...,None],m)
+        o[Q]*=1+m*np.where(m<0,np.array([.35,.9,1.5]),1.)          # a dimmer lamp turns warmer, not grey
+def mine(name,places,drill):
+    s=load(name); R=s[...,0]; lum=s.mean(-1); LX=X+.5; LY=Y+.5; SEC=8.; dusty=smooth(25,90,lum)*smooth(28,44,LY)
+    haze=noise(5,20,34,-9,churn=1); thin=noise(6,9,42,-12,churn=2); LAMPS=[(x,y,z,k,beat(50+i,(3,7,11,17) if i%3 else (2,5,19,23))) for i,(x,y,z,k) in enumerate(places)]
+    air=dusty*(1-smooth(200,245,lum)); warm=np.array([1.,.72,.42]); r=np.random.default_rng(17)
+    motes=[(r.uniform(36,152),r.uniform(48,84),r.uniform(3,13),r.uniform(-12,-3),r.uniform(),r.uniform(.3,.6),r.uniform(.25,.6)) for _ in range(46)]
+    if drill:
+        # The bit is pulled up, waits, slams back into the rock and bores on: it turns, the rock sparks and throws dust.
+        cx,low=104.6,82.; bit=inside([(102.2,45),(107,45),(107,79),(106.2,83.2),(103,83.2),(102.2,79)],0)>.4; rock=fill(s,((np.abs(LX-104.6)<3.6)&(LY>45)&(LY<84.5))*1.); alpha=blur(bit*1.,.3)*(LY>45)
+        def lift(T):
+            if T<.62: return .55*np.sin(TAU*24*T)*(1-smooth(.56,.62,T))
+            if T<.80: return -15*float(smooth(.62,.78,T))
+            if T<.86: return -15.
+            return -15*(1-((T-.86)/.05)**2) if T<.91 else 1.4*np.exp(-(T-.91)/.02)
+        press=lambda T:float(1-smooth(.60,.63,T)) if T<.7 else float(T>=.91); hit=lambda T:float(np.exp(-((T-.91)%1)/.05)) if (T-.91)%1<.5 else 0.
+        P=[]
+        for i in range(420):
+            T0=(i+r.uniform())/420; w=(.42 if T0<.61 else 0)+(1. if .91<=T0<.95 else .42 if T0>=.95 else 0)
+            if r.uniform()<w: g=1.5 if .91<=T0<.95 else 1.; P.append((T0,low-3.5,r.normal()*.7,r.uniform(.75,1.25),r.choice((-1,1))*r.uniform(.2,1.7)*g,r.uniform(1.6,3.2),r.uniform(0,TAU)))
+        S=[]
+        for i in range(120):
+            T0=r.uniform(); g=.91<=T0<.93 or i<34
+            if i<34: T0=.91+r.uniform(0,.012)
+            if not (T0<.61 or T0>=.91): continue
+            an=r.uniform(-2.95,-.2); v=r.uniform(16,34)*(1.35 if i<34 else 1); S.append((T0,cx+r.uniform(-1,1),v*np.cos(an),v*np.sin(an),r.uniform(.35,.8)))
+        lump=noise(23,6,-8,-14,churn=4)
+        COL=np.array([255,190,120.]),np.array([196,132,80.]),np.array([112,76,48.])
+    def f(T):
+        o=s.copy(); L_=haze(T)+.5*thin(T); o*=(1+.15*air*L_)[...,None]; o+=(air*np.clip(L_,0,2)*11)[...,None]*warm
+        lights(o,LAMPS,T)
+        if drill:
+            d=lift(T); p=press(T); h=hit(T); yy=Y-d; gone=np.maximum(alpha,smooth(-.6,.6,1-np.abs(LX-104.6)+2.2)*(LY>45)*(LY<84.5)); o=o*(1-gone[...,None])+rock*gone[...,None]
+            bt=sample(s*alpha[...,None],X,np.maximum(yy,46)); al=sample(alpha[...,None],X,np.maximum(yy,46)); tw=np.sin(TAU*((LY-d)/7.5-(LX-104.6)*.16-T*(40 if p>0 else 0)-(0 if p>0 else 0))); spin=1-.30*(.5+.5*tw)*smooth(-2.5,1.5,LX-104.6+1.5*tw)
+            o=o*(1-al)+bt*(1-(1-spin)[...,None]*np.array([.75,1.05,1.35]))*(LY>45)[...,None]+o*al*(LY<=45)[...,None]
+            glow=np.exp(-(((LX-cx)/13)**2+((LY-low+1)/7)**2)); o*=(1+glow*(.16*p*(1+.5*np.sin(TAU*31*T)*np.sin(TAU*7*T))+.75*h))[...,None]; o+=(np.exp(-(((LX-cx)/4)**2+((LY-low+.5)/2.2)**2))*(.5*p+1.1*h))[...,None]*np.array([190,110,45.])
+            puffs(o,T,P,SEC,cx,low,low-4,.25*p+.6*h,np.clip(lump(T),-1,1),COL,.95)
+            pts=[]
+            for T0,x,vx,vy,life in S:
+                t=((T-T0)%1)*SEC
+                if t>=life: continue
+                for lag,b in ((0,1.),(.025,.55),(.05,.25)):
+                    z=max(t-lag,0); pts.append((x+vx*z,low-1+vy*z+34*z*z,b*(1-smooth(.5,1,t/life)),.5))
+            dots(o,pts,(255,214,130),(LY<89)*1.)
+        pts=[]
+        for x,y,vx,vy,t0,life,b in motes:
+            u=((T-t0)%1)/life
+            if u<1: pts.append((x+vx*u+1.2*np.sin(TAU*2*u+t0*9),y+vy*u,b*smooth(0,.25,u)*(1-smooth(.6,1,u)),.45))
+        dots(o,pts,(255,190,110),dusty); o*=np.minimum(1,255/np.maximum(o.max(-1),1))[...,None]; return o      # too bright an orange stays orange
+    return s,f
+FAR=[(43,63,1.6,.10),(55,60,2.6,.10),(63.3,62.8,2.2,.12),(95,60.5,1.3,.22),(77.6,47.6,1.,.3),(74.6,51.2,1.,.3),(80.6,49.6,.9,.3),(84.6,51.3,.9,.3)]; MEN=[(14.5,50.2,3.,.05),(37,50.2,3.,.05)]
+mining=lambda:mine('mining',MEN+FAR+[(118,53.7,1.3,.3),(115.6,56,1.,.3),(113.5,59,1.,.3),(109,65.3,1.2,.3),(133,59.5,1.8,.22),(138.2,56.4,1.5,.3),(143.8,54.5,1.1,.3),(146.4,60.3,1.8,.25),(152.6,60.4,1.5,.3),(138,67,1.2,.25),(144,66.7,1.2,.25),(164,60,1.2,.3),(118.2,73,1.,.2),(3,65.5,1.5,.15)],True)
+mining_low=lambda:mine('mining_low',MEN+FAR+[(131,60.3,1.8,.3),(117,56,1.3,.3),(109,65,1.4,.3),(140,57,1.5,.3),(148,53,1.5,.3)],False)
+
+def farm(name):
+    s=load(name); lum=s.mean(-1); LX=X+.5; LY=Y+.5; SL=.14; WAY=110.
+    # The harvesters drive on over their field: ripe crop before them, stubble behind, and far behind the crop grows back before the next row comes.
+    AT=[(134.,68.),(138.5,73.),(143.5,78.5),(136.,81.7),(140.,86.),(139.,91.)]; v=LY-SL*LX; vs=np.array([y-SL*x for x,y in AT]); lane=np.argmin(np.abs(v[...,None]-vs),-1); front=np.array([x for x,_ in AT])[lane]
+    field=inside([(95.5,61.6),(131,66.2),(137.5,66.5),(146,68.6),(191,75.6),(191,96),(137.5,96),(134.8,93.6),(131,92.),(125,91.),(117,89.2),(110,87.4),(100,85.2),(80.6,79.4)],.35)
+    fold=lambda a,n:(n-1)-np.abs((a%(2*n-2))-(n-1))
+    ripe=s[(69+fold(Y,13)).astype(int),(99+fold(X,28)).astype(int)]; left=(1-smooth(127,131,LX))[...,None]; ripe=s*left+ripe*(1-left)
+    x_=149+fold(X-149,24); y_=Y-SL*(X-x_); y_=np.maximum(np.where(y_>92,y_-9*np.ceil((y_-92)/9),y_),71.5+SL*(x_-149)); mown=sample(s,x_,y_); right=smooth(149,153,LX)[...,None]; mown=s*right+mown*(1-right)
+    green,brown=np.median(s[72:86,100:126].reshape(-1,3),0),np.median(s[78:92,155:185].reshape(-1,3),0)
+    cars=[]
+    for x,y in AT:
+        P=np.zeros((H,W)); near=(np.abs(LX-x-1)<6.2)&(np.abs(LY-y)<3.1); odd=smooth(38,80,np.minimum(np.abs(s-green).max(-1),np.abs(s-brown).max(-1))); P=near*odd; cars.append((np.concatenate([s*P[...,None],P[...,None]],-1),x,y))
+    r=np.random.default_rng(9); n_=r.normal(size=(H,W+40)); spot=sum(n_[:,i:i+W]*np.exp(-((i-20)/9)**2) for i in range(40)); spot=spot/spot.std(); sprout=green*np.array([.70,.86,.60])   # it comes up in rows
+    # Wind: soft bright waves run over the standing crops.
+    crops=np.maximum.reduce([inside(p,.5) for p in ([(122,30.5),(190,30.5),(190,41),(112,41)],[(52,42),(78,42),(66,54),(42,51)],[(149,50.5),(187,51.5),(187,70),(145,65)],[(62,60),(87,60),(72,78),(50,76)])]); yellow=smooth(20,90,np.minimum(s[...,0],s[...,1])-s[...,2]); crops=crops*smooth(10,60,s[...,1]-s[...,2])
+    g1,g2=noise(3,26,-70,16,churn=1),noise(4,11,-88,18,churn=2)
+    dust=[(i%6,r.uniform(),r.uniform(1.,2.2),r.uniform(-1.2,1.2),r.uniform(.6,1.3)) for i in range(84)]
+    def f(T):
+        w=np.clip(.75*g1(T)+.45*g2(T),-1,1.3); p=(LX-(front-WAY*T))%WAY; q=p+3.5*spot                       # how far behind the last harvester
+        a=.92*smooth(52,86,q)*(p<WAY); b=smooth(72,104,q); a=np.where(p>WAY-6,1,a); b=np.where(p>WAY-6,1,b); c=mown*(1-a[...,None])+(sprout*.8+mown*.2)*a[...,None]; c=c*(1-b[...,None])+ripe*b[...,None]
+        ground=c*(1+.10*b*w)[...,None]; o=s*(1+.10*crops*w)[...,None]; o+=(crops*np.clip(w,0,1)*5)[...,None]*np.array([1.,1.,.2]); o=o*(1-field[...,None])+ground*field[...,None]
+        for i,t0,life,side,size in dust:                         # chaff behind the machines
+            t=((T-t0)%1)*10
+            if t>=life: continue
+            for k in (0,1):
+                x=AT[i][0]-WAY*((T-t/10)%1)+k*WAY+4.5; y=AT[i][1]+SL*(x-AT[i][0])+side-.7*t
+                if 78<x<194: dots(o,[(x+1.5*t,y,.34*smooth(0,.15,t)*(1-t/life),size*(.6+.5*t))],(226,214,140),field)
+        for spr,x,y in cars:
+            for k in (0,1):
+                dx=-WAY*T+k*WAY
+                if not -62<dx<62: continue
+                h=sample(spr,X-dx,Y-SL*dx-.25*np.sin(TAU*(30*T)+x)); ok=((X-dx>=0)&(X-dx<W-1)&(Y-SL*dx>=0)&(Y-SL*dx<H-1))*smooth(.05,.6,blur(field,1.)); h=h*ok[...,None]; o=o*(1-h[...,3:])+h[...,:3]
+        return o
+    return s,f
+farming,farming_low,farming_med,farming_high=[(lambda n=n:farm(n)) for n in ('farming','farming_low','farming_med','farming_high')]
+
 # Frames in a loop: 24 a second.
-LENGTH=dict(spaceport=240,gas_giant_mining=144,cryosanctum=144,patrol_hq=264,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
-BUILDINGS=dict(refining=refining,heavy_industry=heavy_industry,spaceport=spaceport,gas_giant_mining=gas_giant_mining,cryosanctum=cryosanctum,patrol_hq=patrol_hq,aquaculture=aquaculture,high_command=high_command,light_industry=light_industry,light_industry_low=light_industry_low,light_industry_high=light_industry_high,light_industry_orbital=light_industry_orbital,light_industry_orbital_low=light_industry_orbital_low,light_industry_orbital_high=light_industry_orbital_high)
+LENGTH=dict(megaport=288,mining=192,mining_low=192,farming=240,farming_low=240,farming_med=240,farming_high=240,spaceport=240,gas_giant_mining=144,cryosanctum=144,patrol_hq=264,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
+BUILDINGS=dict(megaport=megaport,mining=mining,mining_low=mining_low,farming=farming,farming_low=farming_low,farming_med=farming_med,farming_high=farming_high,refining=refining,heavy_industry=heavy_industry,spaceport=spaceport,gas_giant_mining=gas_giant_mining,cryosanctum=cryosanctum,patrol_hq=patrol_hq,aquaculture=aquaculture,high_command=high_command,light_industry=light_industry,light_industry_low=light_industry_low,light_industry_high=light_industry_high,light_industry_orbital=light_industry_orbital,light_industry_orbital_low=light_industry_orbital_low,light_industry_orbital_high=light_industry_orbital_high)
 if __name__=='__main__':
     for n in ('buildings',): os.makedirs(f'{ROOT}/graphics/animated_items_renewed/{n}',exist_ok=True)
     os.makedirs(f'{ROOT}/build/preview',exist_ok=True)
