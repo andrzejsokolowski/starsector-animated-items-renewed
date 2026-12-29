@@ -134,7 +134,7 @@ tasks.register('checkReleaseFiles') {
         }
         // Every item in AnimatedIcon.java needs its sheet, and every sheet its item.
         def tables = file('src/animateditems/AnimatedIcon.java').getText('UTF-8').split('BUILDINGS = ', 2)
-        def buildings = (tables[1] =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+\}/).collect { it[1] }.sort()
+        def buildings = (tables[1] =~ /\{(?:null|"[a-z0-9_]+"), "([a-z0-9_]+)", \d+\}/).collect { it[1] }.sort()
         def buildingSheets = fileTree('graphics/animated_items_renewed/buildings').files.collect { it.name - '.png' }.sort()
         if (buildings.isEmpty() || buildings != buildingSheets) problems << "Buildings ${buildings} and sheets ${buildingSheets} differ"
         def items = (tables[0] =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+(?:, \d+)?\}/).collect { it[1] }.sort()

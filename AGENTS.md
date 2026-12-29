@@ -26,7 +26,7 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   `build/frames`; `tools/pack.py [ids]` packs them as sheets, ten 80x80 cells a row, at least ten rows, in `graphics/animated_items_renewed`. The last cell of a
   sheet is the game's own icon.
 - `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
-  about half a second at the first campaign start of a session, 34 MB of memory.
+  once, at the first campaign start of a session.
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
   frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
@@ -48,6 +48,11 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   real geometry (the bore's rings have different centers).
 - Before painting a new icon: show the author its sprite with an idea and wait for the answer (2026-12-29). Some items stay
   still (survey data). Everyday goods get one small movement, the rest of the icon does not move.
-- Colony building pictures (since 2026-12-29, Refining is the first): 190x95, painted and packed by `tools/buildings.py`
-  into `graphics/animated_items_renewed/buildings`, one row each in `AnimatedIcon.BUILDINGS`. 96 frames take 7 MB of memory,
-  so before doing many of them, keep only the part of the picture that moves.
+- Colony building pictures (since 2026-12-29): 190x95, painted and packed by `tools/buildings.py` into
+  `graphics/animated_items_renewed/buildings`, one row each in `AnimatedIcon.BUILDINGS`. Some buildings show another picture by
+  colony size or in orbit (Light Industry has six, Farming, Commerce, Population and Military Base have some too): animate all
+  of them, or the building stands still on some colonies.
+- Memory: only pixels that ever change are kept (42 MB for 46 pictures, 189 MB with whole frames). So a building should
+  leave as many pixels alone as it can. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.
+- Reading all sheets takes about 2.4 s at the first campaign start of a session (46 pictures): before adding many more, spread
+  it out.

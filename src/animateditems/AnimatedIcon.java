@@ -6,7 +6,9 @@ import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import java.nio.ByteBuffer;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
@@ -61,9 +63,20 @@ final class AnimatedIcon {
         {"lobster", "lobster", 96},
     };
 
-    /** Colony building id, the game's picture file, frames in the sheet. */
+    /**
+     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. Without an id:
+     * a version the game shows on smaller, larger or orbital colonies.
+     */
     private static final Object[][] BUILDINGS = {
         {"refining", "refining", 96},
+        {"aquaculture", "aquaculture", 144},
+        {"highcommand", "high_command", 96},
+        {"lightindustry", "light_industry", 144},
+        {null, "light_industry_low", 144},
+        {null, "light_industry_high", 144},
+        {null, "light_industry_orbital", 144},
+        {null, "light_industry_orbital_low", 144},
+        {null, "light_industry_orbital_high", 144},
     };
 
     /** Read once per game start: textures live as long as the game does. */
@@ -74,22 +87,45 @@ final class AnimatedIcon {
     private final int texture;
     private final int width;
     private final int height;
-    private final ByteBuffer[] frames;
-    private final ByteBuffer original;
+    /** The game's own picture, one int a pixel. */
+    private final int[] original;
+    /** Which pixels ever change, in order, and what each frame has there. The rest is not kept. */
+    private final int[] moving;
+    private final int[][] frames;
+    /** The rows with moving pixels: only these go to the graphics card. */
+    private final int firstRow;
+    private final int rowCount;
     /** Steps from one start of the animation to the next: every frame, then the rest. */
     private final int loop;
+    /** What goes to the graphics card next; shared, since it is copied from there at once. */
+    private static IntBuffer upload;
     /** The step the mouse came onto the icon, or -1 while the original picture shows. */
     private long startStep = -1;
     private boolean resting = true;
 
-    private AnimatedIcon(String path, int texture, int width, int height, ByteBuffer[] frames, ByteBuffer original, int rest) {
+    private AnimatedIcon(String path, int texture, int width, int height, int[] original, int[][] full, int rest) {
         this.path = path;
         this.texture = texture;
         this.width = width;
         this.height = height;
-        this.frames = frames;
         this.original = original;
-        this.loop = frames.length + rest;
+        this.loop = full.length + rest;
+
+        int[] changing = new int[original.length];
+        int count = 0;
+        for (int i = 0; i < original.length; i++)
+            for (int[] frame : full)
+                if (frame[i] != original[i]) {
+                    changing[count++] = i;
+                    break;
+                }
+        moving = Arrays.copyOf(changing, count);
+        frames = new int[full.length][count];
+        for (int f = 0; f < full.length; f++)
+            for (int i = 0; i < count; i++) frames[f][i] = full[f][moving[i]];
+        firstRow = count == 0 ? 0 : moving[0] / width;
+        rowCount = count == 0 ? 0 : moving[count - 1] / width - firstRow + 1;
+        if (upload == null || upload.capacity() < original.length) upload = BufferUtils.createIntBuffer(original.length);
     }
 
     static List<AnimatedIcon> all() {
@@ -100,10 +136,14 @@ final class AnimatedIcon {
             add((String) item[0], iconOf((String) item[0]), "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
                     "graphics/animated_items_renewed/" + item[0] + ".png", item);
         for (Object[] building : BUILDINGS)
-            add((String) building[0], pictureOf((String) building[0]), "graphics/icons/industry/" + building[1] + ".png",
-                    190, 95, "graphics/animated_items_renewed/buildings/" + building[0] + ".png", building);
+            add((String) building[1], pictureOf((String) building[0], (String) building[1]), "graphics/icons/industry/" + building[1] + ".png",
+                    190, 95, "graphics/animated_items_renewed/buildings/" + building[1] + ".png", building);
+        Pixels.scratch = null;
+        long bytes = 0;
+        for (AnimatedIcon icon : loaded) bytes += 4L * (icon.original.length + icon.moving.length * (icon.frames.length + 1L));
         LOG.info("Animated Items - Renewed: " + loaded.size() + " of " + (ITEMS.length + BUILDINGS.length)
-                + " icons move, read in " + (System.nanoTime() - start) / 1000000 + " ms");
+                + " icons move, read in " + (System.nanoTime() - start) / 1000000 + " ms, "
+                + bytes / 1000000 + " MB");
         return loaded;
     }
 
@@ -128,13 +168,13 @@ final class AnimatedIcon {
         Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
         // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
         int rows = Math.max(COLUMNS, count / COLUMNS + 1);
-        ByteBuffer original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
-        if (!sameIcon(new Pixels(icon).cell(0, 0, width, height), original)) return null;
-
-        ByteBuffer[] frames = new ByteBuffer[count];
+        int[] original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
+        int[][] frames = new int[count][];
         for (int i = 0; i < count; i++) frames[i] = cell(sheet, width, height, rows, i);
         Global.getSettings().unloadTexture(sheetPath);
-        return new AnimatedIcon(path, icon.getTextureId(), width, height, frames, original, rest);
+        // Read after the sheet: both use the same memory.
+        if (!sameIcon(new Pixels(icon).cell(0, 0, width, height), original)) return null;
+        return new AnimatedIcon(path, icon.getTextureId(), width, height, original, frames, rest);
     }
 
     private static String iconOf(String id) {
@@ -144,27 +184,28 @@ final class AnimatedIcon {
         return good == null ? null : good.getIconName();
     }
 
-    private static String pictureOf(String id) {
+    private static String pictureOf(String id, String version) {
+        if (id == null) return Global.getSettings().getSpriteName("industry", version);
         IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
         return building == null ? null : building.getImageName();
     }
 
     /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */
-    private static ByteBuffer cell(Pixels sheet, int width, int height, int rows, int index) {
+    private static int[] cell(Pixels sheet, int width, int height, int rows, int index) {
         return sheet.cell(index % COLUMNS * width, (rows - index / COLUMNS - 1) * height, width, height);
     }
 
     /** Allows for small differences: some setups compress textures. */
-    private static boolean sameIcon(ByteBuffer a, ByteBuffer b) {
+    private static boolean sameIcon(int[] a, int[] b) {
         long difference = 0;
-        for (int i = 0; i < a.capacity(); i += 4) {
-            int alphaA = a.get(i + 3) & 0xFF;
-            int alphaB = b.get(i + 3) & 0xFF;
+        for (int i = 0; i < a.length; i++) {
+            int alphaA = a[i] >>> 24;
+            int alphaB = b[i] >>> 24;
             difference += Math.abs(alphaA - alphaB);
-            for (int c = 0; c < 3; c++)
-                difference += Math.abs((a.get(i + c) & 0xFF) * alphaA - (b.get(i + c) & 0xFF) * alphaB) / 255;
+            for (int shift = 0; shift < 24; shift += 8)
+                difference += Math.abs((a[i] >> shift & 0xFF) * alphaA - (b[i] >> shift & 0xFF) * alphaB) / 255;
         }
-        return difference < 6L * a.capacity();
+        return difference < 24L * a.length;
     }
 
     /** Always moving. */
@@ -185,7 +226,7 @@ final class AnimatedIcon {
     void rest() {
         startStep = -1;
         if (resting) return;
-        put(original);
+        put(null);
         resting = true;
     }
 
@@ -193,36 +234,44 @@ final class AnimatedIcon {
         put(frames[Math.min((int) (step % loop), frames.length - 1)]);
     }
 
-    private void put(ByteBuffer pixels) {
+    /** Null: the original picture. */
+    private void put(int[] frame) {
+        if (rowCount == 0) return;
+        int start = firstRow * width;
+        upload.clear();
+        upload.put(original, start, rowCount * width);
+        if (frame != null) for (int i = 0; i < frame.length; i++) upload.put(moving[i] - start, frame[i]);
+        upload.flip();
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, firstRow, width, rowCount, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, upload);
     }
 
-    /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). */
+    /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). Valid until the next one. */
     private static final class Pixels {
+        /** One piece of memory for all reads, only while loading. */
+        private static ByteBuffer scratch;
         private final int width;
-        private final ByteBuffer data;
+        private final IntBuffer data;
 
         Pixels(SpriteAPI sprite) {
             GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
             sprite.bindTexture();
             width = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
             int height = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
-            data = BufferUtils.createByteBuffer(width * height * 4);
+            if (scratch == null || scratch.capacity() < width * height * 4) scratch = BufferUtils.createByteBuffer(width * height * 4);
+            scratch.clear();
             GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
-            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, data);
+            GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, scratch);
+            data = scratch.asIntBuffer();
             GL11.glPopAttrib();
         }
 
-        ByteBuffer cell(int x, int y, int cellWidth, int cellHeight) {
-            ByteBuffer out = BufferUtils.createByteBuffer(cellWidth * cellHeight * 4);
-            byte[] row = new byte[cellWidth * 4];
+        int[] cell(int x, int y, int cellWidth, int cellHeight) {
+            int[] out = new int[cellWidth * cellHeight];
             for (int r = 0; r < cellHeight; r++) {
-                data.position(((y + r) * width + x) * 4);
-                data.get(row);
-                out.put(row);
+                data.position((y + r) * width + x);
+                data.get(out, r * cellWidth, cellWidth);
             }
-            out.flip();
             return out;
         }
     }
