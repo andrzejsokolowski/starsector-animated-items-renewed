@@ -30,8 +30,8 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
   frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
-- LunaLib tabs Items and Buildings: one switch per id, `aci_item_<id>` and `aci_building_<id>`, on by default. The build checks that
-  every animation has its switch in `LunaSettings.csv`. All versions of a building share one switch.
+- LunaLib tabs Items and AoTD Items: one switch per id, `aci_item_<id>`, on by default. The build checks that
+  every animation has its switch in `LunaSettings.csv`.
 - LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
   for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the
   Codex is on its own layer (`getOverlayPanelForCodex`); pop-ups, buttons and tables hold parts that are not among
@@ -54,15 +54,6 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   `AnimatedIcon.AOTD_ITEMS`, switches in the LunaLib tab AoTD Items. Without those mods the rows are skipped. The author wants these still:
   Water, Refined Metal, and all five JayDee Piracy items (Omega Core, Dead Alpha Core, Lobster Eggs, Frictionless NMC-000, Hacked Sixth
   Battlegroup Package).
-- Colony building pictures (since 2026-12-29): 190x95 (Gas Giant Mining 256x128), painted and packed by `tools/buildings.py` into
-  `graphics/animated_items_renewed/buildings`, one row each in `AnimatedIcon.BUILDINGS`. Some buildings show another picture by
-  colony size or in orbit (Light Industry has six, Farming, Commerce, Population and Military Base have some too): animate all
-  of them, or the building stands still on some colonies. A version's row ends with the game's own name for it (`getSpriteName("industry", ...)`).
-  Mining moves on gas giants only so far.
-- The author likes painted things really moving, not only light on them (2026-12-29): the Spaceport's ship lands on its pad and lifts off,
-  the Patrol HQ's ships fly a circuit back into the hangars. Take the thing out of the picture first (`fill`), then draw it on its way. Smoke must behave like smoke:
-  puffs that stay where they were left, curl and thin out (`smoke_at`), never one painted plume that moves along with the ship.
-- Memory: only pixels that ever change are kept (about 176 MB for 80 pictures, 182 MB with the 16 AoTD items; Patrol HQ and Heavy Batteries take 10 each, the four Farming pictures 19). So a building should
-  leave as many pixels alone as it can. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.
-- Reading all sheets makes the start of the game about 2.5 s longer (51 pictures).
-- Real smoke is `puffs()` in `tools/buildings.py` (Spaceport, Megaport, Mining): hand it the puffs, the engine height and the flame.
+- Colony building pictures are a mod of their own since 2026-12-29: `Colony Sprites Animated`, one folder up. The two share no code at run time:
+  a fix in `AnimatedIcon`, `Hover` or `Settings` probably belongs in both.
+- Memory: only pixels that ever change are kept. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.

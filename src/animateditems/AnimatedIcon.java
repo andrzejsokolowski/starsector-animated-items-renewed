@@ -4,7 +4,6 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
-import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
-/** One item icon or colony building picture: its frames in memory and the game texture they go into. */
+/** One item icon: its frames in memory and the game texture they go into. */
 final class AnimatedIcon {
 
     private static final Logger LOG = Global.getLogger(AnimatedIcon.class);
@@ -83,56 +82,6 @@ final class AnimatedIcon {
         {"aotd_frontier_development_kit", "aotd_frontier_development_kit", 144},
     };
 
-    /**
-     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. A fourth
-     * value: the game's own name for a version it shows on smaller, larger, orbital or gas giant colonies.
-     */
-    private static final Object[][] BUILDINGS = {
-        {"refining", "refining", 96},
-        {"aquaculture", "aquaculture", 144},
-        {"heavyindustry", "heavy_industry", 96},
-        {"spaceport", "spaceport", 240},
-        {"megaport", "megaport", 288},
-        {"mining", "gas_giant_mining", 144, "mining_gas_giant"},
-        {"mining", "mining", 192},
-        {"mining", "mining_low", 192, "mining_low"},
-        {"farming", "farming", 240},
-        {"farming", "farming_low", 240, "farming_low"},
-        {"farming", "farming_med", 240, "farming_med"},
-        {"farming", "farming_high", 240, "farming_high"},
-        {"cryosanctum", "cryosanctum", 144},
-        {"waystation", "waystation", 240},
-        {"techmining", "techmining", 192},
-        {"orbitalworks", "orbital_works", 288},
-        {"fuelprod", "fuel_production", 216},
-        {"fuelprod", "advanced_fuel_production", 216, "advanced_fuel_prod"},
-        {"heavybatteries", "heavy_batteries", 192},
-        {"heavybatteries", "heavy_batteries_orbital", 192, "heavy_batteries_orbital"},
-        {"planetaryshield", "planetary_shield", 192},
-        {"cryorevival", "cryorevival", 240},
-        {"militarybase", "military_base", 192},
-        {"militarybase", "military_base_orbital", 192, "military_base_orbital"},
-        {"lionsguard", "lions_guard", 192},
-        {"grounddefenses", "ground_defenses", 144},
-        {"commerce", "commerce", 288},
-        {"commerce", "commerce_low", 288, "commerce_low"},
-        {"commerce", "commerce_high", 288, "commerce_high"},
-        {"population", "population", 240},
-        {"population", "population_low", 240, "pop_low"},
-        {"population", "population_high", 240, "pop_high"},
-        {"orbitalstation", "orbital_station", 240},
-        {"battlestation", "battlestation", 240},
-        {"starfortress", "star_fortress", 240},
-        {"patrolhq", "patrol_hq", 264},
-        {"highcommand", "high_command", 96},
-        {"lightindustry", "light_industry", 144},
-        {"lightindustry", "light_industry_low", 144, "light_industry_low"},
-        {"lightindustry", "light_industry_high", 144, "light_industry_high"},
-        {"lightindustry", "light_industry_orbital", 144, "light_industry_orbital"},
-        {"lightindustry", "light_industry_orbital_low", 144, "light_industry_orbital_low"},
-        {"lightindustry", "light_industry_orbital_high", 144, "light_industry_orbital_high"},
-    };
-
     /** Every row of the tables, whether it is loaded or not. */
     private static final List<Source> SOURCES = new ArrayList<>();
     /** Read once per game start: textures live as long as the game does. */
@@ -143,7 +92,7 @@ final class AnimatedIcon {
 
     /** Its switch in LunaLib. */
     final String setting;
-    /** The game's icon file, as cargo stacks and buildings name it. */
+    /** The game's icon file, as cargo stacks name it. */
     final String path;
     private final int texture;
     private final int width;
@@ -201,10 +150,6 @@ final class AnimatedIcon {
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/items/" + item[1] + ".png", 80, 80,
                     "graphics/animated_items_renewed/" + id + ".png", item));
         }
-        for (Object[] building : BUILDINGS)
-            SOURCES.add(new Source("aci_building_" + building[0], (String) building[0], (String) building[1],
-                    "graphics/icons/industry/" + building[1] + ".png", 0, 0,
-                    "graphics/animated_items_renewed/buildings/" + building[1] + ".png", building));
     }
 
     /**
@@ -252,13 +197,11 @@ final class AnimatedIcon {
         final String id;
         final String name;
         final String path;
-        /** 0: as the game's picture. */
         final int width;
         final int height;
         final String sheet;
         final int frames;
         final int rest;
-        final String version;
         boolean done;
 
         Source(String setting, String id, String name, String path, int width, int height, String sheet, Object[] row) {
@@ -270,16 +213,12 @@ final class AnimatedIcon {
             this.height = height;
             this.sheet = sheet;
             this.frames = (Integer) row[2];
-            this.rest = row.length > 3 && row[3] instanceof Integer ? (Integer) row[3] : 0;
-            this.version = row.length > 3 && row[3] instanceof String ? (String) row[3] : null;
+            this.rest = row.length > 3 ? (Integer) row[3] : 0;
         }
 
         /** The file the game shows now: another one when a mod has replaced it. */
         String usedPath() {
-            if (setting.startsWith("aci_item_")) return iconOf(id);
-            if (version != null) return Global.getSettings().getSpriteName("industry", version);
-            IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
-            return building == null ? null : building.getImageName();
+            return iconOf(id);
         }
     }
 
@@ -289,7 +228,7 @@ final class AnimatedIcon {
         SpriteAPI icon = Global.getSettings().getSprite(source.path);
         int width = Math.round(icon.getWidth());
         int height = Math.round(icon.getHeight());
-        if (source.width > 0 && (width != source.width || height != source.height)) return null;
+        if (width != source.width || height != source.height) return null;
 
         Global.getSettings().loadTexture(source.sheet);
         SpriteAPI painted = Global.getSettings().getSprite(source.sheet);

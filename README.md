@@ -1,6 +1,6 @@
 # Animated Items - Renewed
 
-A Starsector mod. The item icons and some colony buildings of the base game really move, frame by frame, in cargo, in markets, in colonies and
+A Starsector mod. The item icons of the base game really move, frame by frame, in cargo, in markets, in colonies and
 in the Codex: all 14 colony items, the 4 AI cores, 10 special items and 9 trade goods.
 
 ![All 37 moving icons](preview/all-icons.webp)
@@ -45,16 +45,32 @@ in the Codex: all 14 colony items, the 4 AI cores, 10 special items and 9 trade 
 | Heavy Armaments | Both barrels fire |
 | Lobster | The two taped claws clack together |
 
-| Colony building | What moves |
+With the AoTD mods (Vaults of Knowledge, Theory of Toolbox) installed, 16 of their items move too:
+
+| Item | What moves |
 | --- | --- |
-| Refining | Molten metal bubbles in the furnaces and flows along the gutters |
-| Aquaculture | The kelp sways, bubbles rise |
-| Light Industry | Smoke drifts from the chimneys, in all six versions of the picture |
-| High Command | The globe turns |
+| AquaOrb | Clouds and seas drift over the globe |
+| Cerulean Vapors | Pale vapor curls up in the vials |
+| Compound | The pink mass wobbles in its shell |
+| Domain-grade machinery | A line runs down the blue screen, lamps come and go |
+| Electronic Components | A bright line sweeps over the screen, the blue lamps light up in turn |
+| Enriched Transplutonics | The teal light brightens and dims, the signs on the display change |
+| Frontier Development Kit | The parts behind the grilles glow up and cool down |
+| Hyperdimensional Processor | The red lights deep in its eye wake one after another |
+| Research Databank | Text scrolls up the green screen, the lamps climb and fall |
+| Spaceframe Modules | Two red lamps take turns |
+| Tenebrian Atmospheric Driver | Red light climbs from the tail to the tip |
+| Tenebrian Catalytic Core | The melt runs down in strands, the gauge moves |
+| Tenebrian Nanoforge | A slow, heavy stream through the four arms |
+| Tenebrian Synchrotron | Its three ports pulse in turn |
+| Tenebrium Cells | The spark between the halves flares |
+| Turing Engine | The lights behind the red glass switch as if it were counting |
+
+The colony buildings that moved in 1.1.0 are now in their own mod, Colony Sprites Animated.
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 
-With LunaLib, the tabs "Items" and "Buildings" switch every animation on or off on its own, and the setting "Only animate on hover" (off by default) keeps icons still until the mouse is on the item, or
+With LunaLib, the tabs "Items" and "AoTD Items" switch every animation on or off on its own, and the setting "Only animate on hover" (off by default) keeps icons still until the mouse is on the item, or
 on the building it is installed in.
 
 Needs Starsector 0.98.5a. LunaLib is optional. Can be added to or removed from a running campaign.
@@ -67,6 +83,7 @@ Python with numpy and Pillow paints the frames from the game's own icons, then p
     python tools/fullerene_spool.py
     python tools/pristine_nanoforge.py
     python tools/pack.py
+    python tools/aotd.py
 
 `./gradlew releaseZip` builds against the game set in `gradle.properties` (`starsectorPath`), runs the checks and
 writes `AnimatedItems.zip`.

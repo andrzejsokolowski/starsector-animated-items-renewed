@@ -24,7 +24,7 @@ import org.apache.log4j.Logger;
 
 /**
  * Which icon files are under the mouse: a stack in any cargo grid, the items of the building card the mouse
- * is on, the item of the list row the mouse is on (Codex, colony list, item picker), or a picture (buildings).
+ * is on, the item of the list row the mouse is on (Codex, colony list, item picker), or a picture.
  */
 final class Hover {
 

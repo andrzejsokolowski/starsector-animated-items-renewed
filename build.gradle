@@ -133,16 +133,13 @@ tasks.register('checkReleaseFiles') {
             }
         }
         // Every item in AnimatedIcon.java needs its sheet, and every sheet its item.
-        def tables = file('src/animateditems/AnimatedIcon.java').getText('UTF-8').split('BUILDINGS = ', 2)
-        def buildings = (tables[1] =~ /\{"[a-z0-9_]+", "([a-z0-9_]+)", \d+(?:, "[a-z0-9_]+")?\}/).collect { it[1] }.sort()
-        def buildingSheets = fileTree('graphics/animated_items_renewed/buildings').files.collect { it.name - '.png' }.sort()
-        if (buildings.isEmpty() || buildings != buildingSheets) problems << "Buildings ${buildings} and sheets ${buildingSheets} differ"
-        def items = (tables[0] =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+(?:, \d+)?\}/).collect { it[1] }.sort()
-        def sheets = fileTree('graphics/animated_items_renewed') { exclude 'buildings/**' }.files.collect { it.name - '.png' }.sort()
+        def table = file('src/animateditems/AnimatedIcon.java').getText('UTF-8')
+        def items = (table =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+(?:, \d+)?\}/).collect { it[1] }.sort()
+        def sheets = fileTree('graphics/animated_items_renewed').files.collect { it.name - '.png' }.sort()
         if (items.isEmpty() || items != sheets) problems << "Items ${items} and sheets ${sheets} differ"
         // Every animation has its switch in LunaLib, and every switch its animation.
-        def wanted = (items.collect { 'aci_item_' + it } + (tables[1] =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+(?:, "[a-z0-9_]+")?\}/).collect { 'aci_building_' + it[1] }).unique().sort()
-        def switches = file('data/config/LunaSettings.csv').readLines('UTF-8').collect { it.split(',')[0] }.findAll { it =~ /^aci_(item|building)_/ }.sort()
+        def wanted = items.collect { 'aci_item_' + it }.unique().sort()
+        def switches = file('data/config/LunaSettings.csv').readLines('UTF-8').collect { it.split(',')[0] }.findAll { it =~ /^aci_item_/ }.sort()
         if (wanted != switches) problems << "Animations without a switch ${wanted - switches}, switches without an animation ${switches - wanted}"
         if (problems) throw new GradleException("Release files are not ready:\n  " + problems.join('\n  '))
         logger.lifecycle('Release files verified')

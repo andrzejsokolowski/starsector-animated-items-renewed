@@ -1,3 +1,7 @@
+Version 1.2.0 (2026-12-29)
+- 16 items of the AoTD mods (Vaults of Knowledge, Theory of Toolbox) move too, when those mods are installed. They have their own LunaLib tab "AoTD Items".
+- The colony buildings (Refining, Aquaculture, Light Industry, High Command) moved to their own mod, Colony Sprites Animated, where every building of the base game moves. This mod only moves items now.
+
 Version 1.1.0 (2026-12-29)
 - Colony buildings move too. The first four: Refining (molten metal bubbles and flows), Aquaculture (kelp sways, bubbles rise), Light Industry (smoke drifts from the chimneys, on every colony size and in orbit) and High Command (the globe turns).
 - New LunaLib tabs "Items" and "Buildings": switch every animation on or off on its own.
