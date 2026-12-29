@@ -63,6 +63,26 @@ final class AnimatedIcon {
         {"lobster", "lobster", 96},
     };
 
+    /** Items of the AoTD mods, same columns; left out when those mods are not there. */
+    private static final Object[][] AOTD_ITEMS = {
+        {"omega_processor", "hyperdimensional_processor", 96},
+        {"turing_engine", "turing_engine", 120},
+        {"aotd_tenebrium", "tenebrium", 96},
+        {"aotd_shrouded_nanoforge", "tenebrium_forge", 120},
+        {"aotd_shrouded_synchrotron", "tenebrium_synchotron", 120},
+        {"aotd_atmospheric_driver", "tenebrium_atmoshperic_driver", 96},
+        {"aotd_shrouded_catalytic_core", "tenebrium_catalytic", 96},
+        {"aotd_aquaorb", "aquaorb", 192},
+        {"advanced_components", "electronics", 96},
+        {"purified_rare_metal", "purified_transplutonics", 120},
+        {"research_databank", "research_databank", 144},
+        {"compound", "compound", 96},
+        {"wwlb_cerulean_vapors", "bludrugs", 144},
+        {"domain_heavy_machinery", "domain_heavy_machinery", 120},
+        {"aotd_spaceframe_modules", "aotd_spaceframe_modules", 96},
+        {"aotd_frontier_development_kit", "aotd_frontier_development_kit", 144},
+    };
+
     /**
      * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. A fourth
      * value: the game's own name for a version it shows on smaller, larger, orbital or gas giant colonies.
@@ -89,6 +109,8 @@ final class AnimatedIcon {
     /** Read once per game start: textures live as long as the game does. */
     private static final List<AnimatedIcon> LOADED = new ArrayList<>();
     private static boolean firstLoad = true;
+    /** Icons whose mod is not there. */
+    private static int absent;
 
     /** Its switch in LunaLib. */
     final String setting;
@@ -145,6 +167,11 @@ final class AnimatedIcon {
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
                     "graphics/animated_items_renewed/" + id + ".png", item));
         }
+        for (Object[] item : AOTD_ITEMS) {
+            String id = (String) item[0];
+            SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/items/" + item[1] + ".png", 80, 80,
+                    "graphics/animated_items_renewed/" + id + ".png", item));
+        }
         for (Object[] building : BUILDINGS)
             SOURCES.add(new Source("aci_building_" + building[0], (String) building[0], (String) building[1],
                     "graphics/icons/industry/" + building[1] + ".png", 0, 0,
@@ -167,7 +194,12 @@ final class AnimatedIcon {
             }
             source.done = true;
             try {
-                AnimatedIcon icon = source.path.equals(source.usedPath()) ? load(source) : null;
+                String used = source.usedPath();
+                if (used == null) {
+                    absent++;
+                    continue;
+                }
+                AnimatedIcon icon = source.path.equals(used) ? load(source) : null;
                 if (icon != null) LOADED.add(icon);
                 else LOG.info("Animated Items - Renewed: another mod changed the icon of " + source.name + ", it stays as it is");
             } catch (Exception e) {
@@ -178,7 +210,7 @@ final class AnimatedIcon {
             Pixels.scratch = null;
             long bytes = 0;
             for (AnimatedIcon icon : LOADED) bytes += 4L * (icon.original.length + icon.moving.length * (icon.frames.length + 1L));
-            LOG.info("Animated Items - Renewed: " + LOADED.size() + " of " + SOURCES.size() + " icons move, " + off
+            LOG.info("Animated Items - Renewed: " + LOADED.size() + " of " + (SOURCES.size() - absent) + " icons move, " + off
                     + " switched off, read in " + (System.nanoTime() - start) / 1000000 + " ms, " + bytes / 1000000 + " MB");
         }
         firstLoad = false;

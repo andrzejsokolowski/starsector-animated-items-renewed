@@ -46,3 +46,19 @@ aci_building_mining,Mining (gas giants),Boolean,true,,,,,Buildings
 aci_building_patrolhq,Patrol HQ,Boolean,true,,,,,Buildings
 aci_building_refining,Refining,Boolean,true,,,,,Buildings
 aci_building_spaceport,Spaceport,Boolean,true,,,,,Buildings
+aci_item_aotd_aquaorb,AquaOrb,Boolean,true,,,,,AoTD Items
+aci_item_wwlb_cerulean_vapors,Cerulean Vapors,Boolean,true,,,,,AoTD Items
+aci_item_compound,Compound,Boolean,true,,,,,AoTD Items
+aci_item_domain_heavy_machinery,Domain-grade machinery,Boolean,true,,,,,AoTD Items
+aci_item_advanced_components,Electronic Components,Boolean,true,,,,,AoTD Items
+aci_item_purified_rare_metal,Enriched Transplutonics,Boolean,true,,,,,AoTD Items
+aci_item_aotd_frontier_development_kit,Frontier Development Kit,Boolean,true,,,,,AoTD Items
+aci_item_omega_processor,Hyperdimensional Processor,Boolean,true,,,,,AoTD Items
+aci_item_research_databank,Research Databank,Boolean,true,,,,,AoTD Items
+aci_item_aotd_spaceframe_modules,Spaceframe Modules,Boolean,true,,,,,AoTD Items
+aci_item_aotd_atmospheric_driver,Tenebrian Atmospheric Driver,Boolean,true,,,,,AoTD Items
+aci_item_aotd_shrouded_catalytic_core,Tenebrian Catalytic Core,Boolean,true,,,,,AoTD Items
+aci_item_aotd_shrouded_nanoforge,Tenebrian Nanoforge,Boolean,true,,,,,AoTD Items
+aci_item_aotd_shrouded_synchrotron,Tenebrian Synchrotron,Boolean,true,,,,,AoTD Items
+aci_item_aotd_tenebrium,Tenebrium Cells,Boolean,true,,,,,AoTD Items
+aci_item_turing_engine,Turing Engine,Boolean,true,,,,,AoTD Items

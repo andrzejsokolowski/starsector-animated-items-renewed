@@ -50,11 +50,15 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   real geometry (the bore's rings have different centers).
 - Before painting a new icon: show the author its sprite with an idea and wait for the answer (2026-12-29). Some items stay
   still (survey data). Everyday goods get one small movement, the rest of the icon does not move.
+- Items of the AoTD mods (since 2026-12-29, the author has permission): painted and packed by `tools/aotd.py`, rows in
+  `AnimatedIcon.AOTD_ITEMS`, switches in the LunaLib tab AoTD Items. Without those mods the rows are skipped. The author wants these still:
+  Water, Refined Metal, and all five JayDee Piracy items (Omega Core, Dead Alpha Core, Lobster Eggs, Frictionless NMC-000, Hacked Sixth
+  Battlegroup Package).
 - Colony building pictures (since 2026-12-29): 190x95 (Gas Giant Mining 256x128), painted and packed by `tools/buildings.py` into
   `graphics/animated_items_renewed/buildings`, one row each in `AnimatedIcon.BUILDINGS`. Some buildings show another picture by
   colony size or in orbit (Light Industry has six, Farming, Commerce, Population and Military Base have some too): animate all
   of them, or the building stands still on some colonies. A version's row ends with the game's own name for it (`getSpriteName("industry", ...)`).
   Mining moves on gas giants only so far.
-- Memory: only pixels that ever change are kept (51 MB for 51 pictures). So a building should
+- Memory: only pixels that ever change are kept (51 MB for 51 pictures, 57 MB with the 16 AoTD items). So a building should
   leave as many pixels alone as it can. Fast Rendering copies the pixels of glTexSubImage2D at once, so one upload buffer is shared.
 - Reading all sheets makes the start of the game about 2.5 s longer (51 pictures).
