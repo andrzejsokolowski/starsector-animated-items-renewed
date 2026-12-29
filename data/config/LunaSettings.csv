@@ -38,19 +38,29 @@ aci_item_lobster,Volturnian Lobster,Boolean,true,,,,,Items
 aci_item_wormhole_anchor,Wormhole Anchor,Boolean,true,,,,,Items
 aci_item_wormhole_scanner,Wormhole Scanner,Boolean,true,,,,,Items
 aci_building_aquaculture,Aquaculture,Boolean,true,,,,,Buildings
+aci_building_battlestation,Battlestation,Boolean,true,,,,,Buildings
+aci_building_commerce,Commerce,Boolean,true,,,,,Buildings
+aci_building_cryorevival,Cryorevival Facility,Boolean,true,,,,,Buildings
 aci_building_cryosanctum,Cryosanctum,Boolean,true,,,,,Buildings
 aci_building_farming,Farming,Boolean,true,,,,,Buildings
 aci_building_fuelprod,Fuel Production,Boolean,true,,,,,Buildings
+aci_building_grounddefenses,Ground Defenses,Boolean,true,,,,,Buildings
 aci_building_heavybatteries,Heavy Batteries,Boolean,true,,,,,Buildings
 aci_building_heavyindustry,Heavy Industry,Boolean,true,,,,,Buildings
 aci_building_highcommand,High Command,Boolean,true,,,,,Buildings
 aci_building_lightindustry,Light Industry,Boolean,true,,,,,Buildings
+aci_building_lionsguard,Lion's Guard HQ,Boolean,true,,,,,Buildings
 aci_building_megaport,Megaport,Boolean,true,,,,,Buildings
+aci_building_militarybase,Military Base,Boolean,true,,,,,Buildings
 aci_building_mining,Mining,Boolean,true,,,,,Buildings
+aci_building_orbitalstation,Orbital Station,Boolean,true,,,,,Buildings
 aci_building_orbitalworks,Orbital Works,Boolean,true,,,,,Buildings
 aci_building_patrolhq,Patrol HQ,Boolean,true,,,,,Buildings
+aci_building_planetaryshield,Planetary Shield,Boolean,true,,,,,Buildings
+aci_building_population,Population & Infrastructure,Boolean,true,,,,,Buildings
 aci_building_refining,Refining,Boolean,true,,,,,Buildings
 aci_building_spaceport,Spaceport,Boolean,true,,,,,Buildings
+aci_building_starfortress,Star Fortress,Boolean,true,,,,,Buildings
 aci_building_techmining,Tech-Mining,Boolean,true,,,,,Buildings
 aci_building_waystation,Waystation,Boolean,true,,,,,Buildings
 aci_item_aotd_aquaorb,AquaOrb,Boolean,true,,,,,AoTD Items

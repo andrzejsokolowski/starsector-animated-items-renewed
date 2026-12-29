@@ -664,9 +664,190 @@ def batteries(name,sky_):
 heavy_batteries=lambda:batteries('heavy_batteries',True)
 heavy_batteries_orbital=lambda:batteries('heavy_batteries_orbital',False)
 
+def wavy(v): return .5-.5*np.cos(TAU*v)
+def planetary_shield():
+    s=load('planetary_shield'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # Ripples start where the light breaks through and run outwards over the shield's pattern, flattened like the shield itself.
+    cx,cy=109.,46.; top=np.interp(LX,[0,40,90,130,160,190],[10.5,7,6,8.5,13,20.5]); low=np.interp(LX,[0,30,60,90,125,150,190],[56,52.5,50.5,51,54,57,68])
+    shell=smooth(-3,4,LY-top)*(1-smooth(-2,2,LY-low)); r=np.hypot(LX-cx,(LY-cy)*1.55); red=smooth(8,70,R)*(1-smooth(90,200,np.minimum(G,B))); wob=noise(3,34,0,0,churn=1); fade=smooth(6,26,r)*(1-.45*smooth(60,125,r))
+    core=smooth(110,235,np.minimum(G,B))*(LY<low+2); b=beat(4,(2,3,5)); edge=np.exp(-((LY-top-1.5)/2.6)**2)
+    def f(T):
+        o=s.copy(); ph=(r+1.3*wob(T))/44.; w=((ph-3*T)%1); ring=np.where(w>.5,smooth(.62,.93,w)*(1-smooth(.93,1.,w)),0.); k=shell*red*fade
+        o*=(1-.07*k)[...,None]; o*=(1+.62*k*ring)[...,None]; glowing(o,k*ring,.38,(95,14,16)); glowing(o,edge*smooth(20,90,R)*ring*fade,.32,(110,14,24))
+        glowing(o,(1-core)*np.exp(-(r/24)**2)*shell,.10*(1+b(T)),(150,90,95)); return o
+    return s,f
+
+def cryorevival():
+    s=load('cryorevival'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # The surgeon's arm: its head swings and dips while the forearm and the cable give way. Nothing around it moves.
+    head=np.hypot(np.maximum(np.abs(LX-104.5)-6,0),np.maximum(np.abs(LY-26)-9,0)); w=1-smooth(0,11,head); w*=(1-smooth(111,115.4,LX)*smooth(17,21,LY))*smooth(80,93,LX)*(1-smooth(37,42,LY)); w=blur(w,.8)*(1-smooth(113.5,115.5,LX)*(LY>24))
+    def go(T): return 2.6*np.sin(TAU*T)+1.5*np.sin(TAU*3*T+1.),2.2*np.sin(TAU*2*T+.6)+1.*np.sin(TAU*5*T)
+    eye=np.exp(-(np.hypot(LX-108,LY-26.5)/2.)**2); eg=pulse(4,.1,.4)
+    bars=smooth(90,170,B)*(LX>9.5)*(LX<15.5)*(LY<78.5); speak=np.hypot(LX-170.6,LY-11); sb=pulse(4,0,.35,.2); pod=np.exp(-(((LX-49)/9)**2+((LY-47)/13)**2))*smooth(60,150,lum); br=lambda T:np.sin(TAU*2*T)
+    panel=inside([(171,38),(182,27),(186,25),(178,45),(172,52)],.5)*smooth(0,30,G-R); lampy=[(33.5,61.8,1.8,.5,(lambda T:2*pulse(2,.3,.5)(T)-1.2)),(186,94,2.,.5,(lambda T:2*pulse(2,.8,.5)(T)-1.2))]
+    mist=noise(8,9,3,-16,churn=2); tank=inside([(97,45),(126,45),(126,60),(114,60),(108,55),(97,54)],.8); liquid=noise(12,10,14,3,churn=2)
+    def f(T):
+        dx,dy=go(T); o=s.copy(); o[...]=sample(s,X-dx*w,Y-dy*w); e=np.exp(-(np.hypot(LX-108-dx,LY-26.5-dy)/3.2)**2); k=eg(T); o*=(1-.5*(1-k)*np.exp(-(np.hypot(LX-108-dx,LY-26.5-dy)/1.6)**2))[...,None]; glowing(o,e,.36*k,(200,20,15))
+        o*=(1+bars*(.42*np.maximum(np.cos(TAU*(LY/39.-2*T)),-1)-.18))[...,None]; q=sb(T); o*=(1+np.exp(-(speak/4.5)**2)*(.75*q-.38))[...,None]; glowing(o,np.exp(-(speak/7)**2),.22*q,(20,150,140))
+        o*=(1+pod*(.10*br(T)+.10*mist(T)))[...,None]; o*=(1+tank*.10*liquid(T))[...,None]; o*=(1+panel*.22*np.sign(np.sin(TAU*(LY/5.-3*T)))*smooth(.2,.6,np.abs(np.sin(TAU*(LY/5.-3*T)))))[...,None]; lights(o,lampy,T); return o
+    return s,f
+
+def military(name,burn):
+    s=load(name); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # A red beacon turns inside the dropship's hold; its engines warm up, run and cool down again.
+    hold=inside([(103,55),(153,54),(155,62),(155,74),(147,80),(118,84),(108,80),(102,70)],1.2); red=smooth(20,90,R-G)*hold; around=np.exp(-(((LX-128)/36)**2+((LY-74)/17)**2))*smooth(10,60,R-B)*(1-hold)*(LX>88)
+    ENG=[(100.5,24,4.6),(148,24.2,4.6),(109.6,27.6,2.7),(139.8,28,2.2),(156.6,27.2,2.7)]; pow_=lambda T:float(smooth(.12,.52,np.array(T))*(1-smooth(.74,.98,np.array(T)))); jit=beat(6,(17,23,31)); door=inside([(28,42),(69,38),(69,60),(28,60)],1.)*smooth(60,140,R-B); db=beat(5,(2,3,7)); swirl=noise(14,5,0,-9,churn=3)
+    LAMPS=[(99.5,53,2.,.18,beat(21,(3,5,9))),(155,53,2.,.18,beat(22,(3,4,11))),(96,59.5,1.6,.18,beat(23,(2,7,9))),(160.5,58.5,1.6,.18,beat(24,(3,8,10)))]; pinks=[(157,13,4.5,.16,(lambda T:2*pulse(3,0,.4,.2)(T)-1.)),(168,13.5,4,.16,(lambda T:2*pulse(3,.5,.4,.2)(T)-1.)),(83.5,21.3,1.8,.5,(lambda T:2*pulse(2,.2,.5)(T)-1.3))]
+    def f(T):
+        o=s.copy(); a=TAU*4*T; c=np.cos(a); x=128+34*np.sin(a); face=np.clip(c,0,1); k=face*np.exp(-((LX-x)/17)**2)             # facing us it sweeps left to right, then shines on the back wall
+        o*=(1+red*(-.34+1.0*k+.22*(1-face)))[...,None]; glowing(o,red*k,.5,(120,16,14)); o*=(1+around*(.55*k-.10))[...,None]
+        p=pow_(T)
+        for x0,y0,r0 in ENG:
+            d=np.hypot(LX-x0,LY-y0); m=1-smooth(r0-1.4,r0+.4,d); q=p*(1+.07*jit(T)+.10*swirl(T)); glowing(o,m*(.55+.45*np.exp(-(d/(.6*r0))**2)),q*1.0,burn); glowing(o,np.exp(-(d/(1.8*r0))**2)*smooth(15,70,lum),.22*q,burn)
+        o*=(1+door*.07*db(T))[...,None]; lights(o,LAMPS+pinks,T); return o
+    return s,f
+military_base=lambda:military('military_base',(255,140,50))
+military_base_orbital=lambda:military('military_base_orbital',(90,160,255))
+
+def lions_guard():
+    s=load('lions_guard'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # Three banners hang from the top. A slow draught bends them: the wave starts above and grows on its way down, its folds catch the light.
+    BAN=[((139.2,135.5,142.2),(137,133.2,141.4),.0,72.5),((149.6,145.2,154),(149,143.2,154.4),.33,70.),((164,158.4,170.4),(165,157.6,173.4),.62,67.5)]
+    def f(T):
+        o=s.copy(); dx=np.zeros((H,W)); lit=np.zeros((H,W))
+        for (c0,l0,r0),(c1,l1,r1),ph,end in BAN:
+            v=np.clip(LY/end,0,1); l=l0+(l1-l0)*v; r=r0+(r1-r0)*v; m=smooth(-1.6,.2,LX-l)*(1-smooth(-.2,1.6,LX-r))*(1-smooth(end-1.2,end+.6,LY)); amp=.1+1.15*v**1.5; q=TAU*(v*.8-2*T+ph)
+            dx+=m*amp*(np.sin(q)+.25*np.sin(TAU*(v*1.6-3*T+ph*2))); lit+=m*(.05+.10*v)*np.cos(q+1.1*(LX-l)/(r-l)*TAU*.5)
+        o=sample(s,X-dx,Y); o*=(1+lit*(lum>18))[...,None];
+        cy=inside([(179,80),(194,80),(194,95),(181,95)],.6); o*=(1+cy*smooth(60,160,B)*(-.14+.16*cb(T)+.07*np.sin(TAU*(LY/6.-4*T))))[...,None]; glowing(o,np.exp(-(np.hypot(LX-187,LY-86)/11)**2)*(1-cy),.10*(1+cb(T)),(40,120,120)); L(o,T); return o
+    cb=beat(4,(3,5,8)); L=lamps(s,[(113.5,51.2,2,.0),(118,17.8,2,.25),(121,17,2,.25),(119.5,5.8,2,.5),(110.5,35.2,2,.75)],2.)
+    return s,f
+
+def spots(m):
+    """Splits a mask into its separate spots (pixels that touch side by side): a list of index arrays."""
+    m=m.copy(); out=[]
+    for y,x in zip(*np.where(m)):
+        if not m[y,x]: continue
+        m[y,x]=False; st=[(y,x)]; got=[]
+        while st:
+            a,b=st.pop(); got.append((a,b))
+            for c,d in ((a-1,b),(a+1,b),(a,b-1),(a,b+1)):
+                if 0<=c<H and 0<=d<W and m[c,d]: m[c,d]=False; st.append((c,d))
+        out.append(tuple(np.array(got).T))
+    return out
+def windows(s,m,seed,part,sec,edge=.45,most=6):
+    """Lit windows: some of them go dark for a while and come back, each at its own time. m: where windows are."""
+    lum=s.mean(-1); dark=np.stack([local(s[...,c],5,22) for c in range(3)],-1); r=np.random.default_rng(seed); items=[]
+    for whole in spots(m):
+        for i in range(0,len(whole[0]),most):                 # a long row of light is several cabins
+            if r.uniform()<part: items.append(((whole[0][i:i+most],whole[1][i:i+most]),r.uniform(),r.uniform(.22,.6)))
+    def f(o,T):
+        for ix,t,l in items:
+            u=((T-t)%1); e=edge/sec; off=float(smooth(0,e,np.array(u))*(1-smooth(l-e,l,np.array(u))))
+            if off>0: o[ix]=o[ix]*(1-.88*off)+dark[ix]*.88*off
+    return f
+
+def ground_defenses():
+    s=load('ground_defenses'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # The radar dish really turns: a bowl in three dimensions, drawn small, on the painted mast.
+    old=inside([(122.5,36.5),(128,36.5),(136,39),(136.5,42),(134.6,51),(128,53),(122,49)],0)>.05; sky=fill(s,old*1.); K=6; cx,cy,Rd,D=128.6,45.2,7.4,3.6; q,a=np.meshgrid(np.linspace(0,1,46),np.linspace(0,TAU,150)); q=q.ravel(); a=a.ravel(); tilt=np.deg2rad(24); L_=np.array([.62,-.62,.48])
+    x0,y0,n,m=118,34,20,22                                    # the box the dish turns in
+    def dish(ph):
+        u=np.array([np.cos(ph)*np.cos(tilt),-np.sin(tilt),np.sin(ph)*np.cos(tilt)]); v=np.array([-np.sin(ph),0,np.cos(ph)]); w=np.cross(u,v); rad=Rd*q; P=u*(D*q**2-D*.35)[:,None]+v*(rad*np.cos(a))[:,None]+w*(rad*np.sin(a))[:,None]
+        nr=u*Rd-(v*np.cos(a)[:,None]+w*np.sin(a)[:,None])*(2*D*q)[:,None]; nr/=np.linalg.norm(nr,axis=1)[:,None]; front=nr[:,2]>0; nn=np.where(front[:,None],nr,-nr); sh=np.clip(nn@L_,0,1); val=np.where(front,26+58*sh,30+78*sh); rimm=q>.95; val=np.where(rimm,val+52,val); col=val[:,None]*np.array([.96,.97,1.06])
+        horn=np.linspace(0,1,40)[:,None]*u*(D*2.1); hc=np.where(np.linspace(0,1,40)[:,None]>.82,np.array([[150,150,158.]]),np.array([[62,63,70.]])); P=np.vstack([P,horn-u*D*.3]); col=np.vstack([col,hc]); size=np.r_[np.zeros(len(q)),np.ones(40)]
+        im=np.zeros((m*K,n*K,4)); od=np.argsort(P[:,2]); px=((P[:,0]+cx-x0)*K).astype(int); py=((P[:,1]+cy-y0)*K).astype(int)
+        for i in od:
+            z=2 if size[i]==0 else 3; im[max(py[i]-z,0):py[i]+z,max(px[i]-z,0):px[i]+z,:3]=col[i]; im[max(py[i]-z,0):py[i]+z,max(px[i]-z,0):px[i]+z,3]=1
+        im[...,:3]*=im[...,3:]; c=im.reshape(m,K,n,K,4).mean((1,3)); return c
+    TURNS=2; F=144//TURNS; ALL=[dish(TAU*i/F) for i in range(F)]
+    neck=((LX>=126)&(LX<130)&(LY>=51)&(LY<54)); sky[neck]=s[neck]
+    scr=inside([(68,83),(78,86.5),(76,93.5),(66.5,90.5)],.35)*smooth(110,190,R); sp=((LX-68)*.3+(LY-84))/9.; b=beat(3,(5,9,14)); table=inside([(108,79),(110,76),(119,74.5),(120,70),(123,70),(125,75),(145,76.5),(145,79)],.5)*smooth(20,90,R-G); glow=np.exp(-(((LX-72)/17)**2+((LY-86)/11)**2))*smooth(8,60,R-B)*(1-scr); tp=pulse(3,.1,.4,.2)
+    L=lamps(s,[(40.5,66.2,2,.0),(48.5,66.2,2,.3),(35.5,66.2,2,.6),(130.5,69.5,3,.1),(133.5,69.5,3,.45)],1.8); r=np.random.default_rng(3); stars=[(x,y,1.,.22,beat(60+i,(2+i%3,5+i%4))) for i,(x,y) in enumerate([(61.5,12),(75,16.5),(41.5,25.3),(124.5,26.8),(148.5,9),(68.5,9.2),(103.5,21),(177.5,28.5),(183.5,28)])]
+    def f(T):
+        o=sky.copy(); c=ALL[int(round(T*144))%F]; Q=(slice(y0,y0+m),slice(x0,x0+n)); o[Q]=o[Q]*(1-c[...,3:])+c[...,:3]
+        line=np.exp(-(((sp-(T*4)%1*1.3+.15)/.13)**2)); o*=(1-scr*(.16-.05*b(T)))[...,None]; glowing(o,scr*line,.8,(60,120,110)); o*=(1+glow*(.10*b(T)))[...,None]; o*=(1+table*(.75*tp(T)-.30))[...,None]; lights(o,stars,T); L(o,T); return o
+    return s,f
+
+LEFT=[(1,59.5),(28.5,60),(27,95),(1,95)]; SLANT=[(36.5,59.5),(47,57),(36,92),(29.5,92.5)]
+def commerce_(name,screens,seed):
+    s=load(name); s0=s; R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5
+    # The big screens change: every screen has its own programme of coloured pages, wiped in slowly. People in front stay dark.
+    clerk=0. if name=='commerce_low' else inside([(78,56),(84,57),(87,64),(86,74),(76,74),(75,64)],.4); shade=np.clip(lum/np.maximum(local(lum,9,85),1),.84,1.08)      # the white coat is no screen
+    TINT=np.array([[118,250,246],[140,250,200],[120,205,255],[178,190,255],[255,214,140]],float); bright=smooth(120,185,(G+B)/2)*smooth(-32,-4,B-R+18); r=np.random.default_rng(seed); SC=[]
+    for i,(pts,kind) in enumerate(screens):
+        m=inside(pts,.35)*(np.maximum(bright,smooth(150,180,lum)) if kind else bright)*(1-clerk); x0,y0=min(p[0] for p in pts),min(p[1] for p in pts); x1,y1=max(p[0] for p in pts),max(p[1] for p in pts); lean=(pts[-1][0]-pts[0][0])/max(pts[-1][1]-pts[0][1],1); u=LX-x0-(LY-y0)*lean; v=LY-y0; hgt=y1-y0; wid=max(pts[1][0]-pts[0][0],3); n=3; order=[0]+list(1+r.permutation(4)[:2]); t0=r.uniform(); pages=[]
+        for j in range(n):
+            t=TINT[order[j]]; pat=np.zeros((H,W)); k=(j+i+seed)%3
+            if kind=='text' and j==0: pat=None
+            elif k==0: pat=np.where((v%4<2)&(u>wid*.12)&(u<wid*(.45+.4*np.abs(np.sin(np.floor(v/4)*2.3+j+i)))),-.8,0.)
+            elif k==1: pat=-.75*np.exp(-(np.hypot(u-wid*.5,(v-hgt*.42))/(min(wid,hgt)*.28))**4)+np.where((v>hgt*.78)&(v<hgt*.88)&(u>wid*.2)&(u<wid*.8),-.7,0)
+            else: pat=np.where((u>wid*.1)&(u<wid*.9)&((u%4)<2.6)&(v>hgt*(.35+.4*np.abs(np.sin(np.floor(u/4)*1.9+j+i))))&(v<hgt*.9),-.75,0.)
+            if pat is not None: pat=blur(pat,.55)
+            glow_=np.exp(-(((u-wid*.5)/(wid*.62))**2+((v-hgt*.45)/(hgt*.55))**2)); pages.append((t,pat,glow_))
+        SC.append((m,u,v,hgt,pages,t0,kind,(x0+x1)/2,(y0+y1)/2,max(wid,hgt),r.integers(3,5)))
+    spill=smooth(14,60,lum)*(1-smooth(150,200,lum))
+    def f(T):
+        o=s0.copy(); base=s0.copy()
+        for m,u,v,hgt,pages,t0,kind,cx,cy,big,spd in SC:
+            p=((T+t0)%1)*len(pages); j=int(p); w=p-j; w=np.clip((w-.80)/.20,0,1); w=w*w*(3-2*w); a=[]; Z=[]
+            for t,pat,gl in (pages[j],pages[(j+1)%len(pages)]):
+                if pat is None: img=base; tint=t                 # the painted page with its rows of text
+                else: deep=(t/255)**1.6*np.array([120,165,180.]); q=(-pat)[...,None]; pale=t*(1-.72*gl[...,None])+255*.72*gl[...,None]; img=(pale*(1-q)+deep*q)*shade[...,None]; tint=t
+                a.append(img); Z.append(tint)
+            edge=smooth(-.06,.06,(w*1.12-.06)-v/hgt)[...,None]; page=a[0]*(1-edge)+a[1]*edge; M=m[...,None]; o=o*(1-M)+page*M; o*=(1-M*.10*np.exp(-((v/hgt-(w*1.12-.06))/.05)**2)[...,None]*(0<w<1))
+            tone=(Z[0]*(1-w)+Z[1]*w)/TINT[0]; reach=np.exp(-(np.hypot(LX-cx,LY-cy)/(big*.9))**2)*spill*(1-m)*.12; o*=1+reach[...,None]*(np.clip(tone,.8,1.8)-1)
+        return o
+    return s,f
+_E=[(62.5,47),(81.5,47),(81,72),(62.5,72)]; _F=[(83.5,48),(95.5,46),(89,71),(80.5,71)]; _C=[(68.5,36),(84.5,36),(84.5,47),(68,47)]; _I=[(95.5,33),(118.5,33),(118.5,49),(95.5,49)]
+commerce=lambda:commerce_('commerce',[(LEFT,'text'),(SLANT,'text'),(_C,''),([(87.5,37),(94,35),(90,47),(84.5,47)],''),(_E,''),(_F,''),([(104.5,22),(114.5,22),(114.5,31),(104.5,31)],''),(_I,'')],1)
+commerce_low=lambda:commerce_('commerce_low',[(LEFT,'text'),(SLANT,'text'),(_E,''),(_F,''),(_I,'')],2)
+commerce_high=lambda:commerce_('commerce_high',[(LEFT,'text'),(SLANT,'text'),([(20,43.5),(42,43.5),(40,59),(19.5,59)],''),([(47,42),(58,39),(50,57),(43.5,57)],''),([(64.5,26.5),(77.5,26.5),(77.5,37.5),(64.5,37.5)],''),([(80.5,26.5),(93.5,26.5),(93,38),(80.5,38)],''),(_C,''),(_E,''),(_F,''),([(101,16),(120,16),(117,32),(100,32)],''),(_I,'')],3)
+
+def population_(name,crowd,people,seed,part):
+    s=load(name); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5; mn=s.min(-1)
+    # Windows in the towers go dark and come on again. Far down the crowd stirs: everybody shifts a little, on their own.
+    lit=(lum-local(lum,7,30)>62)&(lum>118)&(LY<36)&(LX<181)&(B-R<52); front=np.zeros((H,W))
+    for p in people: front=np.maximum(front,inside(p,0))
+    lit&=front<.05; win=windows(s,lit,seed,part,10.)
+    area=inside(crowd,1.6); r=np.random.default_rng(seed); cells=[]
+    fx,fy=noise(seed+1,7,0,0,churn=3),noise(seed+2,8,0,0,churn=3); slow=noise(seed+3,30,18,0,churn=1)
+    def f(T):
+        g=area*(.55+.45*np.clip(slow(T),-1,1)); o=sample(s,X-1.05*g*fx(T),Y-.55*g*fy(T)); o=np.where((area>.004)[...,None],o,s); win(o,T); return o
+    return s,f
+MAN=[(74,20),(84,17.5),(91,24),(92,36),(86,40),(97,56),(68,58),(66,40),(71,30)]
+population=lambda:population_('population',[(121,59),(180,59),(178,77),(171,82),(186,95),(121,95),(117,76)],[MAN,[(26,23),(38,22),(38,36),(26,36)],[(52,26),(62,26),(62,36),(52,36)],[(0,24),(5,24),(12,46),(0,46)]],11,.5)
+population_low=lambda:population_('population_low',[(129,55),(162,54),(157,72),(152,83),(145,95),(127,95),(129,72)],[MAN],12,.6)
+population_high=lambda:population_('population_high',[(114,53),(170,57),(168,75),(166,95),(127,95),(124,72),(113,64)],[MAN,[(26,21),(38,21),(38,36),(26,36)],[(38,32),(50,32),(50,40),(38,40)],[(52,25),(64,25),(64,36),(52,36)],[(63,22),(75,22),(75,36),(63,36)],[(0,24),(5,24),(12,46),(0,46)]],13,.42)
+
+def station_(name,red,cyan,glows,seed,part,run=(),traffic=()):
+    s=load(name); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5; warm=(R-B>70)|(np.minimum(G,B)-R>40)
+    # Life aboard: cabins go dark and light up again, the red and blue marker lamps blink slowly, the hangar lights burn unevenly.
+    lit=(lum-local(lum,7,35)>58)&(lum>105)&~warm; win=windows(s,lit,seed,part,10.,most=5); L=lamps(s,[(x+.5,y+.5,2+(i%2),(i*.37)%1) for i,(x,y) in enumerate(red)],1.9)
+    CY=[(x+.5,y+.5,1.6,.6,(lambda T,i=i:2*pulse(3,-i*.17,.45,.16)(T)-1.15)) for i,(x,y) in enumerate(cyan)]; cm=[(np.exp(-(np.hypot(LX-x,LY-y)/2.4)**2)*smooth(15,70,np.minimum(G,B)-R),b) for x,y,_,_,b in CY]; GL=[(x,y,z,.24,beat(seed*10+i,(2,3+i%3,7+i%4))) for i,(x,y,z) in enumerate(glows)]
+    RUN=[(x,y,1.3,.8,(lambda T,i=i,n=len(run):2.4*pulse(3,-i/n*.8,.16,.12)(T)-.8)) for i,(x,y) in enumerate(run)]
+    ships=[]
+    if traffic:
+        sky=s.copy(); hole=np.zeros((H,W))
+        for pts,_,_,_ in traffic: hole=np.maximum(hole,(inside(pts,.6)>.02)*1.)
+        sky=s*(1-blur(hole,.4))[...,None]+np.array([2,2,5.])*blur(hole,.4)[...,None]; free=(blur((local(lum,3,80)>26)*(1-hole)*1.,.5)<.35)*1.; free=blur(free,.4)*(LY<31)
+        for pts,(vx,vy),t0,span in traffic: a=inside(pts,.4); ships.append((np.concatenate([s*a[...,None],a[...,None]],-1),vx,vy,t0,span))
+    def f(T):
+        o=(sky if traffic else s).copy(); win(o,T)
+        for body,vx,vy,t0,span in ships:
+            u=((T+t0)%1-.5)*span; h=sample(body,X-vx*u,Y-vy*u)*free[...,None]; o=o*(1-h[...,3:])+h[...,:3]
+        L(o,T)
+        for m,b in cm: k=min(b(T),0); o*=(1+.75*m*k)[...,None]
+        lights(o,GL+RUN,T); return o
+    return s,f
+orbital_station=lambda:station_('orbital_station',[(168,71),(173,79),(168,83),(138,64),(129,74),(116,80),(78,89),(98,92),(136,54),(21,5),(19,17)],[],[(61,25,5),(42,52.5,3),(42,64,2.5),(97,53,3.5),(91.5,60,2.5),(107.5,67,3.5),(135,90,7),(88,82,7),(115,6,2.5)],4,.40,run=[(150.5,87.5),(154,85.5),(157.5,84),(161,82),(163.5,80.5)])
+battlestation=lambda:station_('battlestation',[(165,44),(171,41),(173,38),(162,52),(163,57),(178,57),(174,62),(178,66),(186,64),(183,69),(187,71),(138,62),(131,72),(121,67),(125,69),(113,72),(156,35)],[(10,44),(13,43),(75,35),(78,34),(71,39),(58,68),(59,72),(18,78),(20,76),(24,74),(33,88),(47,90)],[(76,43,4),(68,79.5,3),(75,62.5,2.5),(105,11.5,3),(98.5,22.5,3),(92.5,30,3),(156.5,73,5),(149,85,5),(134.5,47.5,5),(108,81,7),(160,91,4),(169,84,3)],5,.36)
+star_fortress=lambda:station_('star_fortress',[(21,11),(2,32),(19,38),(2,41),(3,4),(9,0),(15,55),(9,76),(25,81),(21,88),(128,63),(140,66),(153,13),(155,31),(172,20),(173,24),(168,29),(166,38),(182,44),(187,47),(184,38),(176,13),(122,71),(113,80)],[(32,2),(74,44),(78,42),(71,43),(72,49),(12,71),(14,69),(66,81),(68,86),(68,77)],[(77,52,4),(98,12,3),(93.5,25,3),(88.5,34,3),(169,54,5),(166,60,5),(162,73.5,4),(161,81,6),(177,82,6),(182,67.5,3),(79,90.5,3),(44,20,3),(41,29,3),(39,39,3)],6,.34,
+    traffic=[([(163.8,4.5),(167.6,4.5),(168.4,13),(166.5,15),(164,14.5),(163.6,9)],(.10,1.),.5,62.),([(184,1.5),(187.6,2),(187,8),(183.5,15.5),(178.6,15.5),(180,9)],(-.30,.95),.05,62.)])
+
 # Frames in a loop: 24 a second.
-LENGTH=dict(waystation=240,techmining=192,orbital_works=288,fuel_production=216,advanced_fuel_production=216,heavy_batteries=192,heavy_batteries_orbital=192,megaport=288,mining=192,mining_low=192,farming=240,farming_low=240,farming_med=240,farming_high=240,spaceport=240,gas_giant_mining=144,cryosanctum=144,patrol_hq=264,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
-BUILDINGS=dict(waystation=waystation,techmining=techmining,orbital_works=orbital_works,fuel_production=fuel_production,advanced_fuel_production=advanced_fuel_production,heavy_batteries=heavy_batteries,heavy_batteries_orbital=heavy_batteries_orbital,megaport=megaport,mining=mining,mining_low=mining_low,farming=farming,farming_low=farming_low,farming_med=farming_med,farming_high=farming_high,refining=refining,heavy_industry=heavy_industry,spaceport=spaceport,gas_giant_mining=gas_giant_mining,cryosanctum=cryosanctum,patrol_hq=patrol_hq,aquaculture=aquaculture,high_command=high_command,light_industry=light_industry,light_industry_low=light_industry_low,light_industry_high=light_industry_high,light_industry_orbital=light_industry_orbital,light_industry_orbital_low=light_industry_orbital_low,light_industry_orbital_high=light_industry_orbital_high)
+LENGTH=dict(ground_defenses=144,commerce=288,commerce_low=288,commerce_high=288,population=240,population_low=240,population_high=240,orbital_station=240,battlestation=240,star_fortress=240,planetary_shield=192,cryorevival=240,military_base=192,military_base_orbital=192,lions_guard=192,waystation=240,techmining=192,orbital_works=288,fuel_production=216,advanced_fuel_production=216,heavy_batteries=192,heavy_batteries_orbital=192,megaport=288,mining=192,mining_low=192,farming=240,farming_low=240,farming_med=240,farming_high=240,spaceport=240,gas_giant_mining=144,cryosanctum=144,patrol_hq=264,aquaculture=144,high_command=96,light_industry=144,light_industry_low=144,light_industry_high=144,light_industry_orbital=144,light_industry_orbital_low=144,light_industry_orbital_high=144)
+BUILDINGS=dict(ground_defenses=ground_defenses,commerce=commerce,commerce_low=commerce_low,commerce_high=commerce_high,population=population,population_low=population_low,population_high=population_high,orbital_station=orbital_station,battlestation=battlestation,star_fortress=star_fortress,planetary_shield=planetary_shield,cryorevival=cryorevival,military_base=military_base,military_base_orbital=military_base_orbital,lions_guard=lions_guard,waystation=waystation,techmining=techmining,orbital_works=orbital_works,fuel_production=fuel_production,advanced_fuel_production=advanced_fuel_production,heavy_batteries=heavy_batteries,heavy_batteries_orbital=heavy_batteries_orbital,megaport=megaport,mining=mining,mining_low=mining_low,farming=farming,farming_low=farming_low,farming_med=farming_med,farming_high=farming_high,refining=refining,heavy_industry=heavy_industry,spaceport=spaceport,gas_giant_mining=gas_giant_mining,cryosanctum=cryosanctum,patrol_hq=patrol_hq,aquaculture=aquaculture,high_command=high_command,light_industry=light_industry,light_industry_low=light_industry_low,light_industry_high=light_industry_high,light_industry_orbital=light_industry_orbital,light_industry_orbital_low=light_industry_orbital_low,light_industry_orbital_high=light_industry_orbital_high)
 if __name__=='__main__':
     for n in ('buildings',): os.makedirs(f'{ROOT}/graphics/animated_items_renewed/{n}',exist_ok=True)
     os.makedirs(f'{ROOT}/build/preview',exist_ok=True)
