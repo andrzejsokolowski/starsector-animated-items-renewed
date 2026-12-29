@@ -64,19 +64,24 @@ final class AnimatedIcon {
     };
 
     /**
-     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. More rows
-     * with the same id: versions the game shows on smaller, larger or orbital colonies.
+     * Colony building id, the game's picture file (also the name of the sheet), frames in the sheet. A fourth
+     * value: the game's own name for a version it shows on smaller, larger, orbital or gas giant colonies.
      */
     private static final Object[][] BUILDINGS = {
         {"refining", "refining", 96},
         {"aquaculture", "aquaculture", 144},
+        {"heavyindustry", "heavy_industry", 96},
+        {"spaceport", "spaceport", 144},
+        {"mining", "gas_giant_mining", 144, "mining_gas_giant"},
+        {"cryosanctum", "cryosanctum", 144},
+        {"patrolhq", "patrol_hq", 144},
         {"highcommand", "high_command", 96},
         {"lightindustry", "light_industry", 144},
-        {"lightindustry", "light_industry_low", 144},
-        {"lightindustry", "light_industry_high", 144},
-        {"lightindustry", "light_industry_orbital", 144},
-        {"lightindustry", "light_industry_orbital_low", 144},
-        {"lightindustry", "light_industry_orbital_high", 144},
+        {"lightindustry", "light_industry_low", 144, "light_industry_low"},
+        {"lightindustry", "light_industry_high", 144, "light_industry_high"},
+        {"lightindustry", "light_industry_orbital", 144, "light_industry_orbital"},
+        {"lightindustry", "light_industry_orbital_low", 144, "light_industry_orbital_low"},
+        {"lightindustry", "light_industry_orbital_high", 144, "light_industry_orbital_high"},
     };
 
     /** Every row of the tables, whether it is loaded or not. */
@@ -142,7 +147,7 @@ final class AnimatedIcon {
         }
         for (Object[] building : BUILDINGS)
             SOURCES.add(new Source("aci_building_" + building[0], (String) building[0], (String) building[1],
-                    "graphics/icons/industry/" + building[1] + ".png", 190, 95,
+                    "graphics/icons/industry/" + building[1] + ".png", 0, 0,
                     "graphics/animated_items_renewed/buildings/" + building[1] + ".png", building));
     }
 
@@ -186,11 +191,13 @@ final class AnimatedIcon {
         final String id;
         final String name;
         final String path;
+        /** 0: as the game's picture. */
         final int width;
         final int height;
         final String sheet;
         final int frames;
         final int rest;
+        final String version;
         boolean done;
 
         Source(String setting, String id, String name, String path, int width, int height, String sheet, Object[] row) {
@@ -202,16 +209,14 @@ final class AnimatedIcon {
             this.height = height;
             this.sheet = sheet;
             this.frames = (Integer) row[2];
-            this.rest = row.length > 3 ? (Integer) row[3] : 0;
+            this.rest = row.length > 3 && row[3] instanceof Integer ? (Integer) row[3] : 0;
+            this.version = row.length > 3 && row[3] instanceof String ? (String) row[3] : null;
         }
 
         /** The file the game shows now: another one when a mod has replaced it. */
         String usedPath() {
             if (setting.startsWith("aci_item_")) return iconOf(id);
-            for (Source other : SOURCES) {
-                if (other == this) break;
-                if (other.setting.equals(setting)) return Global.getSettings().getSpriteName("industry", name);
-            }
+            if (version != null) return Global.getSettings().getSpriteName("industry", version);
             IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
             return building == null ? null : building.getImageName();
         }
@@ -219,14 +224,19 @@ final class AnimatedIcon {
 
     /** Null when another mod has replaced the picture. */
     private static AnimatedIcon load(Source source) throws Exception {
-        int width = source.width;
-        int height = source.height;
         int count = source.frames;
         SpriteAPI icon = Global.getSettings().getSprite(source.path);
-        if (Math.round(icon.getWidth()) != width || Math.round(icon.getHeight()) != height) return null;
+        int width = Math.round(icon.getWidth());
+        int height = Math.round(icon.getHeight());
+        if (source.width > 0 && (width != source.width || height != source.height)) return null;
 
         Global.getSettings().loadTexture(source.sheet);
-        Pixels sheet = new Pixels(Global.getSettings().getSprite(source.sheet));
+        SpriteAPI painted = Global.getSettings().getSprite(source.sheet);
+        if (Math.round(painted.getWidth()) != width * COLUMNS) {
+            Global.getSettings().unloadTexture(source.sheet);
+            return null;
+        }
+        Pixels sheet = new Pixels(painted);
         // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
         int rows = Math.max(COLUMNS, count / COLUMNS + 1);
         int[] original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
