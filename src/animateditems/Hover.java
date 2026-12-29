@@ -24,7 +24,7 @@ import org.apache.log4j.Logger;
 
 /**
  * Which icon files are under the mouse: a stack in any cargo grid, the items of the building card the mouse
- * is on, or the item of the list row the mouse is on (Codex, colony list, item picker).
+ * is on, the item of the list row the mouse is on (Codex, colony list, item picker), or a picture (buildings).
  */
 final class Hover {
 
@@ -38,6 +38,7 @@ final class Hover {
     /** Per class of screen part: the methods above it has (as java.lang.reflect.Method). */
     private static final Map<Class<?>, List<Object>> HIDDEN = new HashMap<>();
     private static final Map<Class<?>, Object> FADERS = new HashMap<>();
+    private static final Map<Class<?>, Object> PICTURES = new HashMap<>();
     private static final Map<Class<?>, Boolean> POPUPS = new HashMap<>();
 
     private static MethodHandle getMethod;
@@ -101,6 +102,10 @@ final class Hover {
                 found.add(Global.getSettings().getCommoditySpec(stack.getCommodityId()).getIconName());
             return;
         }
+        if (on) {
+            String picture = pictureFile(part);
+            if (picture != null) found.add(picture);
+        }
         float height = position == null ? 0f : position.getHeight();
         boolean row = inRow || on && height >= 1f && height <= ROW_HEIGHT;
         if (part instanceof UIPanelAPI)
@@ -115,6 +120,16 @@ final class Hover {
             if (held instanceof List) for (Object one : (List<?>) held) visit(one, x, y, on, row, found);
             else visit(held, x, y, on, row, found);
         }
+    }
+
+    /** The file a picture part shows, or null for any other part. */
+    private static String pictureFile(Object part) throws Throwable {
+        Class<?> type = part.getClass();
+        if (!PICTURES.containsKey(type)) PICTURES.put(type, method(type, "getSpriteName"));
+        Object getSpriteName = PICTURES.get(type);
+        if (getSpriteName == null) return null;
+        Object name = invoke.invoke(getSpriteName, part, new Object[0]);
+        return name instanceof String ? (String) name : null;
     }
 
     /** The page behind the open one (the market's cargo behind the colony page) stays in place, faded out. */

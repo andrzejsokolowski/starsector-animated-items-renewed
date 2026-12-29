@@ -48,3 +48,6 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   real geometry (the bore's rings have different centers).
 - Before painting a new icon: show the author its sprite with an idea and wait for the answer (2026-12-29). Some items stay
   still (survey data). Everyday goods get one small movement, the rest of the icon does not move.
+- Colony building pictures (since 2026-12-29, Refining is the first): 190x95, painted and packed by `tools/buildings.py`
+  into `graphics/animated_items_renewed/buildings`, one row each in `AnimatedIcon.BUILDINGS`. 96 frames take 7 MB of memory,
+  so before doing many of them, keep only the part of the picture that moves.

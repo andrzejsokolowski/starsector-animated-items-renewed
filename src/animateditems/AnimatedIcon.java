@@ -4,6 +4,7 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
 import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
+import com.fs.starfarer.api.loading.IndustrySpecAPI;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,14 +12,13 @@ import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
-/** One item icon: its frames in memory and the game texture they go into. */
+/** One item icon or colony building picture: its frames in memory and the game texture they go into. */
 final class AnimatedIcon {
 
     private static final Logger LOG = Global.getLogger(AnimatedIcon.class);
 
-    private static final int SIZE = 80;
+    /** Cells in a row of a sheet. */
     private static final int COLUMNS = 10;
-    private static final int BYTES = SIZE * SIZE * 4;
 
     /** Special item or trade good id, the game's icon file, frames in the sheet, steps of rest after the last frame. */
     private static final Object[][] ITEMS = {
@@ -61,12 +61,19 @@ final class AnimatedIcon {
         {"lobster", "lobster", 96},
     };
 
+    /** Colony building id, the game's picture file, frames in the sheet. */
+    private static final Object[][] BUILDINGS = {
+        {"refining", "refining", 96},
+    };
+
     /** Read once per game start: textures live as long as the game does. */
     private static List<AnimatedIcon> loaded;
 
     /** The game's icon file, as cargo stacks and buildings name it. */
     final String path;
     private final int texture;
+    private final int width;
+    private final int height;
     private final ByteBuffer[] frames;
     private final ByteBuffer original;
     /** Steps from one start of the animation to the next: every frame, then the rest. */
@@ -75,9 +82,11 @@ final class AnimatedIcon {
     private long startStep = -1;
     private boolean resting = true;
 
-    private AnimatedIcon(String path, int texture, ByteBuffer[] frames, ByteBuffer original, int rest) {
+    private AnimatedIcon(String path, int texture, int width, int height, ByteBuffer[] frames, ByteBuffer original, int rest) {
         this.path = path;
         this.texture = texture;
+        this.width = width;
+        this.height = height;
         this.frames = frames;
         this.original = original;
         this.loop = frames.length + rest;
@@ -87,38 +96,45 @@ final class AnimatedIcon {
         if (loaded != null) return loaded;
         loaded = new ArrayList<>();
         long start = System.nanoTime();
-        for (Object[] item : ITEMS) {
-            String id = (String) item[0];
-            try {
-                AnimatedIcon icon = load(id, "graphics/icons/cargo/" + item[1] + ".png", (Integer) item[2],
-                        item.length > 3 ? (Integer) item[3] : 0);
-                if (icon != null) loaded.add(icon);
-            } catch (Exception e) {
-                LOG.error("Animated Items - Renewed: " + id + " stays still", e);
-            }
-        }
-        LOG.info("Animated Items - Renewed: " + loaded.size() + " of " + ITEMS.length + " icons move, read in "
-                + (System.nanoTime() - start) / 1000000 + " ms");
+        for (Object[] item : ITEMS)
+            add((String) item[0], iconOf((String) item[0]), "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
+                    "graphics/animated_items_renewed/" + item[0] + ".png", item);
+        for (Object[] building : BUILDINGS)
+            add((String) building[0], pictureOf((String) building[0]), "graphics/icons/industry/" + building[1] + ".png",
+                    190, 95, "graphics/animated_items_renewed/buildings/" + building[0] + ".png", building);
+        LOG.info("Animated Items - Renewed: " + loaded.size() + " of " + (ITEMS.length + BUILDINGS.length)
+                + " icons move, read in " + (System.nanoTime() - start) / 1000000 + " ms");
         return loaded;
     }
 
-    private static AnimatedIcon load(String id, String iconPath, int count, int rest) throws Exception {
-        if (!iconPath.equals(iconOf(id))) return replaced(id);
-        SpriteAPI icon = Global.getSettings().getSprite(iconPath);
-        if (Math.round(icon.getWidth()) != SIZE || Math.round(icon.getHeight()) != SIZE) return replaced(id);
+    private static void add(String id, String usedPath, String path, int width, int height, String sheetPath, Object[] row) {
+        try {
+            AnimatedIcon icon = path.equals(usedPath)
+                    ? load(path, width, height, sheetPath, (Integer) row[2], row.length > 3 ? (Integer) row[3] : 0) : null;
+            if (icon != null) loaded.add(icon);
+            else LOG.info("Animated Items - Renewed: another mod changed the icon of " + id + ", it stays as it is");
+        } catch (Exception e) {
+            LOG.error("Animated Items - Renewed: " + id + " stays still", e);
+        }
+    }
 
-        String sheetPath = "graphics/animated_items_renewed/" + id + ".png";
+    /** Null when another mod has replaced the picture. */
+    private static AnimatedIcon load(String path, int width, int height, String sheetPath, int count, int rest)
+            throws Exception {
+        SpriteAPI icon = Global.getSettings().getSprite(path);
+        if (Math.round(icon.getWidth()) != width || Math.round(icon.getHeight()) != height) return null;
+
         Global.getSettings().loadTexture(sheetPath);
         Pixels sheet = new Pixels(Global.getSettings().getSprite(sheetPath));
         // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
         int rows = Math.max(COLUMNS, count / COLUMNS + 1);
-        ByteBuffer original = cell(sheet, rows, rows * COLUMNS - 1);
-        if (!sameIcon(new Pixels(icon).cell(0, 0), original)) return replaced(id);
+        ByteBuffer original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
+        if (!sameIcon(new Pixels(icon).cell(0, 0, width, height), original)) return null;
 
         ByteBuffer[] frames = new ByteBuffer[count];
-        for (int i = 0; i < count; i++) frames[i] = cell(sheet, rows, i);
+        for (int i = 0; i < count; i++) frames[i] = cell(sheet, width, height, rows, i);
         Global.getSettings().unloadTexture(sheetPath);
-        return new AnimatedIcon(iconPath, icon.getTextureId(), frames, original, rest);
+        return new AnimatedIcon(path, icon.getTextureId(), width, height, frames, original, rest);
     }
 
     private static String iconOf(String id) {
@@ -128,27 +144,27 @@ final class AnimatedIcon {
         return good == null ? null : good.getIconName();
     }
 
-    private static AnimatedIcon replaced(String id) {
-        LOG.info("Animated Items - Renewed: another mod changed the icon of " + id + ", it stays as it is");
-        return null;
+    private static String pictureOf(String id) {
+        IndustrySpecAPI building = Global.getSettings().getIndustrySpec(id);
+        return building == null ? null : building.getImageName();
     }
 
     /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */
-    private static ByteBuffer cell(Pixels sheet, int rows, int index) {
-        return sheet.cell(index % COLUMNS * SIZE, (rows - index / COLUMNS - 1) * SIZE);
+    private static ByteBuffer cell(Pixels sheet, int width, int height, int rows, int index) {
+        return sheet.cell(index % COLUMNS * width, (rows - index / COLUMNS - 1) * height, width, height);
     }
 
     /** Allows for small differences: some setups compress textures. */
     private static boolean sameIcon(ByteBuffer a, ByteBuffer b) {
         long difference = 0;
-        for (int i = 0; i < BYTES; i += 4) {
+        for (int i = 0; i < a.capacity(); i += 4) {
             int alphaA = a.get(i + 3) & 0xFF;
             int alphaB = b.get(i + 3) & 0xFF;
             difference += Math.abs(alphaA - alphaB);
             for (int c = 0; c < 3; c++)
                 difference += Math.abs((a.get(i + c) & 0xFF) * alphaA - (b.get(i + c) & 0xFF) * alphaB) / 255;
         }
-        return difference < 6L * BYTES;
+        return difference < 6L * a.capacity();
     }
 
     /** Always moving. */
@@ -179,7 +195,7 @@ final class AnimatedIcon {
 
     private void put(ByteBuffer pixels) {
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
     }
 
     /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). */
@@ -198,10 +214,10 @@ final class AnimatedIcon {
             GL11.glPopAttrib();
         }
 
-        ByteBuffer cell(int x, int y) {
-            ByteBuffer out = BufferUtils.createByteBuffer(BYTES);
-            byte[] row = new byte[SIZE * 4];
-            for (int r = 0; r < SIZE; r++) {
+        ByteBuffer cell(int x, int y, int cellWidth, int cellHeight) {
+            ByteBuffer out = BufferUtils.createByteBuffer(cellWidth * cellHeight * 4);
+            byte[] row = new byte[cellWidth * 4];
+            for (int r = 0; r < cellHeight; r++) {
                 data.position(((y + r) * width + x) * 4);
                 data.get(row);
                 out.put(row);
