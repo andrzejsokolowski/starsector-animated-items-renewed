@@ -38,11 +38,11 @@ organics, organs, drugs, heavy armaments, lobster and ten special items.
 | Shrouded Mantle | The black tendrils sway |
 | Shrouded Lens | The two sparks twinkle in turn, the swirl drifts around them |
 | Heavy Machinery | The drill bit moves down and up a little |
-| Organics | The green lamp on each cylinder flashes at its own pace |
+| Organics | The green lamp on each cylinder slowly fades out and back at its own pace |
 | Harvested Organs | The organ wobbles and beats in its jar |
 | Recreational Drugs | Light blobs rise and sink like in a lava lamp |
 | Heavy Armaments | Both barrels fire |
-| Lobster | The pincers open and snap shut |
+| Lobster | The two taped claws clack together |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 

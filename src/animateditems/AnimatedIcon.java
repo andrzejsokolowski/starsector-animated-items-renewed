@@ -54,7 +54,7 @@ final class AnimatedIcon {
         {"shrouded_mantle", "shrouded_mantle", 144},
         {"shrouded_lens", "shrouded_lens", 144},
         {"heavy_machinery", "heavymachinery", 96},
-        {"organics", "organics", 144},
+        {"organics", "organics", 192},
         {"organs", "organs", 144},
         {"drugs", "recdrugs", 144},
         {"hand_weapons", "heavyweapons", 96},

@@ -568,16 +568,15 @@ def heavy_machinery():
     return s,f
 
 def organics():
-    """The green lamp on top of each cylinder goes black and lights up again, each at its own pace."""
-    s=load('organics'); P=[(40.3,10.2,6.2,3.6,2,.10),(20.4,28.3,6.4,3.6,3,.02),(58.4,27.6,6.0,3.8,4,.17)]; M=[]
+    """The green lamp on top of each cylinder fades slowly to black and back, each at its own pace."""
+    s=load('organics'); P=[(40.3,10.2,6.2,3.6,2,.0),(20.4,28.3,6.4,3.6,3,.30),(58.4,27.6,6.0,3.8,2,.38)]; M=[]
     for x,y,a,b,n,p in P:
         lamp=np.clip(((s[...,1]-s[...,2])-70)/60,0,1)*blob(x,y,a,.5,b/a); rim=np.exp(-((X-x)/7)**2-((Y-y-5)/3.6)**2)*(1-lamp); M.append((lamp,rim,n,p))
     def f(T):
         o=s.copy()
-        for lamp,rim,n,p in M:
-            q=(n*T+p)%1; v=smooth(.0,.05,q)*smooth(.62,.56,q); gain(o,lamp,.05+.97*v); gain(o,rim,.74+.26*v)
+        for lamp,rim,n,p in M: v=.5+.5*np.cos(TAU*(n*T+p)); gain(o,lamp,.05+.97*v); gain(o,rim,.74+.26*v)
         return o
-    return s,f,144
+    return s,f,192
 
 def organs():
     """The organ wobbles and beats in its red jar."""
@@ -633,37 +632,33 @@ def hand_weapons():
     return s,f
 
 def lobster():
-    """The pincers open and snap shut, one claw after the other."""
-    s=load('lobster'); k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k
+    """The two taped claws swing in and clack together, twice, then rest."""
+    s=load('lobster'); k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k; up=lambda a:np.repeat(np.repeat(a,k,0),k,1); pre=lambda a:np.concatenate([a[...,:3]*a[...,3:]/255,a[...,3:]],-1)
     def poly(P):
         ins=np.zeros_like(x,bool)
         for (ax,ay),(bx,by) in zip(P,P[1:]+P[:1]):
             c=(ay>y)!=(by>y); ins^=c&(x<(bx-ax)*(y-ay)/((by-ay) or 1e-9)+ax)
         return ins
-    up=lambda a:np.repeat(np.repeat(a,k,0),k,1); big=up(np.concatenate([s[...,:3]*s[...,3:]/255,s[...,3:]],-1))
-    left=(x<26)&(y>=48)
-    claws=[(poly([(18,48),(25.5,48),(27,50),(26,62),(21,67),(18,67)]),(22.2,47.),-.62,left&(x<18),(13.,48.),.20,((18,48),(17.4,61)),(y>=48),(y<51)),
-           (poly([(42.2,50),(41,47.8),(38,48),(36,50),(31,53),(28,58),(26,62),(28.6,64),(31.2,61.3),(33.2,58.8),(36.8,55.4),(40.6,51.8)]),(42.5,49.),.40,poly([(41.2,51.8),(36.8,55.4),(33.2,58.8),(31.2,61.3),(28.6,64),(26,62),(25,70),(49,71),(49,65),(47,60),(44.6,55.5),(42.6,51)]),(45.,58.),-.17,((41.6,51.2),(29.,63.4)),(x<42+(y-50)*.42),(x>38+(y-50)*.42))]
-    claws[1]=claws[1][:3]+(claws[1][3]&~claws[1][0],)+claws[1][4:]
-    def snap(T,a):
-        p=(T-a)%1; return smooth(0,.13,p)*smooth(.185,.155,p)+.75*smooth(.22,.29,p)*smooth(.335,.31,p)
+    def near(P,r):
+        d=np.full((80,80),99.)
+        for (ax,ay),(bx,by) in zip(P,P[1:]): ex,ey=bx-ax,by-ay; q=np.clip(((X+.5-ax)*ex+(Y+.5-ay)*ey)/(ex*ex+ey*ey),0,1); d=np.minimum(d,np.hypot(X+.5-ax-q*ex,Y+.5-ay-q*ey))
+        return d<r
+    # The feelers lie over the claws and stay where they are, so the claws are filled in under them.
+    feel=near([(10,40),(20,36.4),(33,33)],1.35)|near([(45.5,33.5),(51.,38.5),(56,45.5),(64.5,50)],1.5); w=(~feel&(s[...,3]>200))+1e-6; fill=np.stack([blur(s[...,c]*w,1.3)/blur(w,1.3) for c in range(3)],-1); bare=s.copy(); bare[feel,:3]=fill[feel]
+    whole,claw,feeler=up(pre(s)),up(pre(bare)),up(pre(s)*feel[...,None])
+    C=[(poly([(9,28.6),(15,28),(22,28.6),(25.6,33),(26,40),(26.6,48),(25.6,53),(22,60),(20,68),(9,68),(3,50),(3,40),(6,33)]),(17.,32.),-.205,9),
+       (poly([(26,61),(29,56),(32,52.6),(36.6,49.6),(39.4,46.4),(44,43.4),(49.5,42.6),(53,41.5),(53.6,35),(57,31),(64,29.6),(70,31.6),(75,36),(76,50),(66,66),(48,71),(24,71)]),(66.,36.),.125,10)]
+    KT=[0,.10,.22,.265,.33,.385,.42,.60,1]; KV=[0,0,-.55,1,.15,1,.86,0,0]
+    def g(T): i=min(np.searchsorted(KT,T,side='right')-1,len(KT)-2); q=(T-KT[i])/(KT[i+1]-KT[i]); q=q**2 if KV[i+1]==1 else s1(q); return KV[i]+(KV[i+1]-KV[i])*q
     def f(T):
-        base=big.copy(); tops=[]
-        def turn(lay,cx,cy,an,lim):
-            c,z=np.cos(an),np.sin(an); dx,dy=x-cx,y-cy; ix=np.floor((cx+dx*c+dy*z)*k).astype(int); iy=np.floor((cy-dx*z+dy*c)*k).astype(int); ok=(ix>=0)&(iy>=0)&(ix<80*k)&(iy<80*k)&lim
-            return lay[np.clip(iy,0,80*k-1),np.clip(ix,0,80*k-1)]*ok[...,None]
-        def finger(px,py,qx,qy,an,hb,bend,lit):                  # the finger that comes out from behind the big one, in the claw's own blue
-            c,z=np.cos(an),np.sin(an); ux,uy=qx-px,qy-py; ln=np.hypot(ux,uy); ux,uy=(ux*c-uy*z)/ln,(ux*z+uy*c)/ln; u=((x-px)*ux+(y-py)*uy)/ln; v=(-(x-px)*uy+(y-py)*ux)-bend*4*u*(1-u); w=np.clip(u,0,1)
-            h=hb*np.sqrt(np.clip(1-w**1.7,0,1)); on=(u>-.12)&(u<1)&(np.abs(v)<h); ins=np.clip((h-np.abs(v)-.85)/.5,0,1)*(u<.93); k_=np.clip(.55+.5*lit*v/np.maximum(h,.3),0,1)[...,None]; col=(np.array([54,84,146.])*(1-k_)+np.array([140,178,238.])*k_)*(.62+.38*smooth(-.05,.35,u))[...,None]
-            col=np.array([8,12,22.])*(1-ins[...,None])+col*ins[...,None]; return np.concatenate([col,np.full(x.shape+(1,),255.)],-1)*on[...,None]
-        for (m,p1,a1,big_,p2,a2,((ax,ay),(bx,by)),lim,root),a,F in zip(claws,(.52,.04),((21.,46.,18.8,60.5,-.46,2.7,-.8,1.),(42.5,50.5,28.8,62.6,.50,2.9,.9,1.))):
-            g=snap(T,a)
-            if g<.01: continue
-            n=np.hypot(bx-ax,by-ay); t=((x-ax)*(bx-ax)+(y-ay)*(by-ay))/n; dist=np.abs((x-ax)*(by-ay)-(y-ay)*(bx-ax))/n; edge=(dist<.75)&(t>0)&(t<n)&m
-            body=big*big_[...,None]; body[edge]=(9,13,24,255);
-            base=base*(~m)[...,None]; base=base*(~(big_&~root))[...,None]; tops+=[turn(big*m[...,None],*p1,0,lim)*(1-smooth(0,.25,g)),finger(*F[:4],F[4]*g,*F[5:])*lim[...,None]*smooth(0,.25,g),turn(body,*p2,a2*g,lim)]
-        for q in tops: base=q+base*(1-q[...,3:]/255)
-        o=base.reshape(80,k,80,k,4).mean((1,3)); o[...,:3]*=255/np.maximum(o[...,3:],1e-3); return o
+        v=g(T)
+        if abs(v)<.004: return s.copy()
+        o=whole.copy(); tops=[]
+        for m,(cx,cy),an,r in C:
+            c,z=np.cos(an*v),np.sin(an*v); dx,dy=x-cx,y-cy; ix=np.clip(np.floor((cx+dx*c+dy*z)*k),0,80*k-1).astype(int); iy=np.clip(np.floor((cy-dx*z+dy*c)*k),0,80*k-1).astype(int)
+            tops.append((claw*m[...,None])[iy,ix]); o=o*(~(m&(np.hypot(dx,dy)>r)))[...,None]
+        for q in tops+[feeler]: o=q+o*(1-q[...,3:]/255)
+        o=o.reshape(80,k,80,k,4).mean((1,3)); o[...,:3]*=255/np.maximum(o[...,3:],1e-3); return o
     return s,f
 
 ITEMS=[organics,organs,drugs,hand_weapons,lobster,shrouded_substrate,shrouded_thunderhead,shrouded_mantle,shrouded_lens,heavy_machinery,planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
