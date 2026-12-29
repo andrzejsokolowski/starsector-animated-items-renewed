@@ -10,6 +10,11 @@ Local files, page Starsector mods), database `3d95ac39-b876-4fac-a143-4e328cc015
 database `aef2d620-1e01-4426-8f85-4bea10c0eb1a`, one record per item. The Venolio tools (`mcp__venolio__*`) are
 deferred: load them with ToolSearch first.
 
+## Release
+
+Public repository `starsector-animated-items-renewed`, first release 1.0.0 (2026-12-29). `tools/preview.py` renders the
+picture in the README: run it again when an icon is added or changed.
+
 ## Art rule (author, 2026-12-28)
 
 Move what the icon already shows. Add no new objects: a printed starship and assembling cubes were both rejected on

@@ -1,58 +1,7 @@
-Version 0.10.1 (2026-12-29)
-- Lobster: the two taped claws clack together instead of opening.
-- Organics: the lamps fade slowly and smoothly instead of flashing.
-
-Version 0.10.0 (2026-12-29)
-- Organics: the green lamp on each cylinder flashes at its own pace.
-- Harvested Organs: the organ wobbles and beats in its jar.
-- Recreational Drugs: light blobs rise and sink like in a lava lamp.
-- Heavy Armaments: both barrels fire.
-- Lobster: the pincers open and snap shut.
-
-Version 0.9.0 (2026-12-29)
-- Shrouded Substrate: the orb rotates.
-- Shrouded Thunderhead: lightning strikes in changing shapes and lights up the cloud.
-- Shrouded Mantle: the black tendrils sway.
-- Shrouded Lens: the two sparks twinkle in turn, the red swirl drifts around them.
-- Heavy Machinery: the drill bit moves down and up a little.
-
-Version 0.8.0 (2026-12-29)
-- Planetkiller: the red nose slowly glows and dims.
-- Janus Device: text scrolls up its small screen.
-- Wormhole Anchor: the ball in the middle pulses, the three small eyes answer one after another.
-- Wormhole Scanner: a charge builds up at the base, then a spark runs out between the blades.
-- Fragment Fabricator: the light in its mouth flickers.
-- Threat Processing Unit: green light runs along the lines into the ring, the small lamps blink.
-
-Version 0.7.0 (2026-12-29)
-- Survey data stays still again.
-- Supplies: only one lamp blinks.
-- Fuel: only the two buttons on the front light up, in turn.
-
-Version 0.6.0 (2026-12-29)
-- The five classes of survey data move, each in its own way.
-- Supplies: tray lights, a running readout, a lock that slides open and shut.
-- Fuel: the fuel sways and bubbles in its window, a charge climbs through the two ports to the cap.
-
-Version 0.5.0 (2026-12-29)
-- Autonomous Mantle Bore: the whole cutter head turns, ring inside ring.
-- Fullerene Spool: winds at half the speed.
-- Plasma Dynamo: lightning jumps from the hoop into the center, nothing spins.
-- Cryoarithmetic Engine: frost grows and thaws, cold mist sinks, nothing spins.
-- Transplutonics: the glint is slower and comes half as often.
-- Ore, transplutonic ore, metals and luxury goods no longer glint.
-
-Version 0.4.0 (2026-12-29)
-- The Gamma, Beta and Omega Cores move.
-- Transplutonic ore, metals, transplutonics and luxury goods glint.
-
-Version 0.3.0 (2026-12-29)
-- The Alpha Core moves: signals run along its circuits, down the cable and out to the fibers.
-- Ore glints.
-
-Version 0.2.0 (2026-12-29)
-- The mod is now called Animated Items - Renewed (was Animated Colony Items - Renewed).
-- New LunaLib setting "Only animate on hover" (off by default): icons stand still until the mouse is on them. LunaLib is optional.
-
-Version 0.1.0 (2026-12-28)
-- The icons of all 14 colony items of the base game move, in cargo and in colonies.
+Version 1.0.0 (2026-12-29)
+- First release. The item icons of the base game really move, frame by frame: the Plasma Dynamo sparks, the Lobster clacks its claws, the Shrouded Thunderhead strikes.
+- 37 icons: all 14 colony items, the 4 AI cores, 10 special items and 9 trade goods (supplies, fuel, transplutonics, heavy machinery, organics, organs, drugs, heavy armaments, lobster).
+- They move in cargo, in markets, in colonies and in the Codex, also while the game is paused.
+- Optional LunaLib setting "Only animate on hover" (off by default): icons stand still until the mouse is on them.
+- An icon that another mod replaced stays as that mod made it.
+- Can be added to or removed from a running campaign.

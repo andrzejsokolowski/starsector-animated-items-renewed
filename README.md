@@ -1,8 +1,9 @@
 # Animated Items - Renewed
 
-A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the AI
-cores, supplies, fuel, transplutonics, heavy machinery,
-organics, organs, drugs, heavy armaments, lobster and ten special items.
+A Starsector mod. The item icons of the base game really move, frame by frame, in cargo, in markets, in colonies and
+in the Codex: all 14 colony items, the 4 AI cores, 10 special items and 9 trade goods.
+
+![All 37 moving icons](preview/all-icons.webp)
 
 | Item | What moves |
 | --- | --- |
