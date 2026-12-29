@@ -1,4 +1,4 @@
-"""Paints the animation frames of 12 colony items over the game's own 80x80 icons.
+"""Paints the animation frames of 14 items (12 colony items, the Alpha Core, ore) over the game's own 80x80 icons.
 
     python tools/animate.py [item ids...]     frames go to build/frames/<item>.npy, a preview to build/preview/<item>.png
 
@@ -255,7 +255,67 @@ def dealmaker_holosuite():
         k=wave(T,2); gain(o,lamp,.62+.5*k); light(o,lamp,(40,70,75),.6*k); gain(o,btn,.7+.45*wave(T,2,.3)); gain(o,slats,.5+.9*bump(X/14-2*T,.2)); return o
     return s,f
 
-ITEMS=[corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def along(cost,seeds):
+    """Shortest way in pixels from the seeds, where cost says how slow each pixel is: follows painted lines."""
+    import heapq
+    d=np.full((80,80),1e9); h=[]
+    for x,y in seeds: d[y,x]=0; h.append((0.,x,y))
+    while h:
+        v,x,y=heapq.heappop(h)
+        if v>d[y,x]: continue
+        for i,j,l in ((1,0,1),(-1,0,1),(0,1,1),(0,-1,1),(1,1,1.41),(1,-1,1.41),(-1,1,1.41),(-1,-1,1.41)):
+            a,b=x+i,y+j
+            if 0<=a<80 and 0<=b<80:
+                w=v+l*cost[b,a]
+                if w<d[b,a]: d[b,a]=w; heapq.heappush(h,(w,a,b))
+    return d
+
+def alpha_core():
+    s=load('ai_core_alpha'); lum=L(s); A=s[...,3]/255
+    rad=np.hypot(X-41.5,Y-36); ball=(1-smooth(24.5,26,rad))*(1-blob(23,51,8.5,1.5)); halo=smooth(24,26.5,rad)*(A<.9)*(Y<64)*(1-box(48,50,80,80))*(1-box(0,57,80,80))
+    fine=lum-blur(lum,2.2); line=np.clip((fine+4)/34,0,1)*ball                                  # the bright circuit lines
+    chips=[(46,31),(45,48),(32,33)]; way=along(1+7*(1-line)**2,chips)
+    chip=blob(47,30.5,6,3)+.8*blob(45.5,48,5,3)+.5*blob(32,33.5,4,2.5); chip=np.clip(chip,0,1)*ball
+    r=np.random.default_rng(4); lane=blur(r.random((80,80)),3.2); lane=(lane-lane.mean())/lane.std()*.16
+    # the cable: from the plug round to the fibres, then out to their tips
+    cab=((lum*A>38)&(((Y>58)&(X<49))|((X>=47)&(Y>50)&(X+Y>112)))).astype(float); run=along(1+30*(1-cab),[(19,58)]); end=run[(X>=47)&(cab>0)].max(); run=run/end
+    fib=cab*(X>=48)*np.clip((s[...,2]-s[...,0]*.6)/90,0,1); cord=cab*(X<49)*np.clip(lum/110,0,1)
+    tips=[(64.3,54.7),(67.2,55),(73.7,55),(75.4,59.6),(69.8,64.8),(64.6,72)]; tip=sum(np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/7.) for x,y in tips); far=[run[int(y),int(x)] for x,y in tips]
+    plug=blob(23,51,8,1.5)*np.clip((lum-95)/80,0,1)
+    def f(T):
+        o=s.copy(); beat=bump(2*T,.13); p=bump(way/30-2*T+lane,.105); q=bump(way/17-4*T+lane*2+.4,.10)
+        gain(o,ball,.84+.10*wave(T,2,.25),(1.9,1.15,.55)); gain(o,line,.94+.12*beat)
+        light(o,line*p,(95,150,105),1.0); light(o,line*q,(45,85,70),.55); light(o,ball*p,(6,22,46),.8)
+        light(o,chip,(75,95,60),.85*beat); o[...,3]*=1+halo*(.30*beat-.22)
+        c=bump(run*.9-2*T+.25,.055); light(o,cord*c,(60,95,120),1.05); light(o,fib*c,(120,140,120),1.1); light(o,plug,(90,75,45),.7*bump(2*T-.2,.10))
+        gain(o,fib,.84)
+        for (x,y),d in zip(tips,far):
+            k=bump(d*.9-2*T+.25,.085); m=np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/7.); w=np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/16.)*(X>48)
+            gain(o,np.clip(m*1.3,0,1),.66+.5*k,(1.8,.8,.7)); light(o,w,(80,160,170),.75*k); o[...,3]=np.maximum(o[...,3],np.where(X>48,w*k*150,0))
+        return o
+    return s,f
+
+def ore():
+    s=load('ore'); lum=L(s); A=(s[...,3]>200).astype(float); r,g,b=hue(s)
+    face=blur(np.clip((lum-95)/110,0,1),.5)*A; fine=lum-blur(lum,1.8); blue=np.clip((s[...,2]-s[...,0]*.9-4)/30,0,1)*A
+    # each stone face catches the passing light a little earlier or later than its neighbour
+    rng=np.random.default_rng(11); lag=blur(np.kron(rng.random((14,14)),np.ones((6,6)))[:80,:80],1.2); lag=(lag-lag.mean())/lag.std()
+    pos=(X*.86+Y*.5)/100+lag*.035
+    spots=[]; cand=np.clip(fine,0,60)*A*(lum>120); c=cand.copy()
+    for _ in range(11):
+        y,x=np.unravel_index(c.argmax(),c.shape); spots.append((x,y)); c=c*(np.hypot(X-x,Y-y)>8)
+    fleck=[(x,y,(x*.86+y*.5)/100) for x,y in spots]
+    def f(T):
+        o=s.copy(); at=-.25+T*1.75                                                       # crosses in the first 3 seconds, then rests
+        w=np.exp(-((pos-at)/.085)**2); trail=np.exp(-((pos-at+.05)/.17)**2)
+        gain(o,A,.96+.14*trail); light(o,face*w,(105,92,70),.95); light(o,blue*w,(35,85,125),1.05)
+        for x,y,q in fleck:
+            k=np.exp(-((at-q-.02)/.045)**2); d=(X-x)**2+(Y-y)**2
+            light(o,A*np.exp(-d/1.3),(255,250,235),.9*k); light(o,A*np.exp(-d/9),(80,75,65),.6*k)
+        return o
+    return s,f
+
+ITEMS=[alpha_core,ore,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:

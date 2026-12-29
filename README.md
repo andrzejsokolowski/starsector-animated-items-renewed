@@ -1,6 +1,7 @@
 # Animated Items - Renewed
 
-A Starsector mod. The icons of all 14 colony items of the base game move, in cargo and in colonies.
+A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the Alpha
+Core and ore.
 
 | Item | What moves |
 | --- | --- |
@@ -18,6 +19,8 @@ A Starsector mod. The icons of all 14 colony items of the base game move, in car
 | Cryoarithmetic Engine | Spinning fans, frost, cold mist |
 | Combat Drone Replicator | Welding flashes and sparks |
 | Dealmaker Holosuite | The two figures talk, scan lines cross the picture |
+| Alpha Core | Signals run along the circuits, down the cable and out to the fibers |
+| Ore | A passing light catches the stones and the metal in them |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.
 

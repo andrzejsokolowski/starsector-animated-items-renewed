@@ -2,6 +2,7 @@ package animateditems;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
+import com.fs.starfarer.api.campaign.econ.CommoditySpecAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -10,7 +11,7 @@ import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 
-/** One colony item icon: its frames in memory and the game texture they go into. */
+/** One item icon: its frames in memory and the game texture they go into. */
 final class AnimatedIcon {
 
     private static final Logger LOG = Global.getLogger(AnimatedIcon.class);
@@ -22,7 +23,7 @@ final class AnimatedIcon {
     private static final int ORIGINAL = COLUMNS * COLUMNS - 1;
     private static final int BYTES = SIZE * SIZE * 4;
 
-    /** Item id, the game's icon file, frames in the sheet. */
+    /** Special item or trade good id, the game's icon file, frames in the sheet. */
     private static final Object[][] ITEMS = {
         {"corrupted_nanoforge", "nanoforge_corrupted", 96},
         {"pristine_nanoforge", "nanoforge_pristine", 96},
@@ -38,6 +39,8 @@ final class AnimatedIcon {
         {"cryoarithmetic_engine", "cryoarithmetic_engine", 96},
         {"drone_replicator", "combat_drone_replicator", 96},
         {"dealmaker_holosuite", "holosuite", 96},
+        {"alpha_core", "ai_core_alpha", 96},
+        {"ore", "ore", 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */
@@ -78,8 +81,7 @@ final class AnimatedIcon {
     }
 
     private static AnimatedIcon load(String id, String iconPath, int count) throws Exception {
-        SpecialItemSpecAPI spec = Global.getSettings().getSpecialItemSpec(id);
-        if (spec == null || !iconPath.equals(spec.getIconName())) return replaced(id);
+        if (!iconPath.equals(iconOf(id))) return replaced(id);
         SpriteAPI icon = Global.getSettings().getSprite(iconPath);
         if (Math.round(icon.getWidth()) != SIZE || Math.round(icon.getHeight()) != SIZE) return replaced(id);
 
@@ -93,6 +95,13 @@ final class AnimatedIcon {
         for (int i = 0; i < count; i++) frames[i] = cell(sheet, i);
         Global.getSettings().unloadTexture(sheetPath);
         return new AnimatedIcon(iconPath, icon.getTextureId(), frames, original);
+    }
+
+    private static String iconOf(String id) {
+        SpecialItemSpecAPI item = Global.getSettings().getSpecialItemSpec(id);
+        if (item != null) return item.getIconName();
+        CommoditySpecAPI good = Global.getSettings().getCommoditySpec(id);
+        return good == null ? null : good.getIconName();
     }
 
     private static AnimatedIcon replaced(String id) {

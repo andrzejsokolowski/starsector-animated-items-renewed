@@ -18,12 +18,12 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 ## How it works
 
 - `tools/*.py` paint 72 or 96 frames of 80x80 per item over the game's icon (24 frames a second, seamless loops) into
-  `build/frames`; `tools/pack.py` packs them as 800x800 sheets in `graphics/animated_items_renewed`. The last cell of a
+  `build/frames`; `tools/pack.py [ids]` packs them as 800x800 sheets in `graphics/animated_items_renewed`. The last cell of a
   sheet is the game's own icon.
 - `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
   about half a second at the first campaign start of a session, 34 MB of memory.
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
-  frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. All 14 cost
+  frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
 - LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
   for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the

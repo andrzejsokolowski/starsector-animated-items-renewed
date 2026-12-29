@@ -97,6 +97,8 @@ final class Hover {
             CargoStackAPI stack = ((CargoStackView) part).getStack();
             SpecialItemSpecAPI spec = stack == null ? null : stack.getSpecialItemSpecIfSpecial();
             if (spec != null) found.add(spec.getIconName());
+            else if (stack != null && stack.isCommodityStack())
+                found.add(Global.getSettings().getCommoditySpec(stack.getCommodityId()).getIconName());
             return;
         }
         float height = position == null ? 0f : position.getHeight();
