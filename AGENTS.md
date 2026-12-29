@@ -33,6 +33,7 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   icons move.
 - One texture per icon: hovering one copy moves every copy of that item on the screen.
 - An icon another mod replaced (other path, size or picture) is left alone.
+- An id is the game's own item id (`drugs`, `hand_weapons`), not the name on screen: a wrong one leaves the icon still.
 - An item added here needs its row in `AnimatedIcon.ITEMS`, its row in `tools/pack.py` and its sheet. The build checks
   that rows and sheets agree.
 - Under Fast Rendering, reading pixels back works for these few reads at the start. Never do it every frame.

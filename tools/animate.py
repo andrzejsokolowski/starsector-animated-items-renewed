@@ -567,7 +567,106 @@ def heavy_machinery():
         under=np.concatenate([s[...,:3]*s[...,3:]/255,s[...,3:]],-1); under=np.where((Y<53)[...,None],0,under); c=q+under*(1-q[...,3:]/255); m=(X>=x0)&(X<x1)&(Y>=top)&(Y<58); c[...,:3]*=255/np.maximum(c[...,3:],1e-3); o=np.where(m[...,None],c,o); return o
     return s,f
 
-ITEMS=[shrouded_substrate,shrouded_thunderhead,shrouded_mantle,shrouded_lens,heavy_machinery,planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def organics():
+    """The green lamp on top of each cylinder goes black and lights up again, each at its own pace."""
+    s=load('organics'); P=[(40.3,10.2,6.2,3.6,2,.10),(20.4,28.3,6.4,3.6,3,.02),(58.4,27.6,6.0,3.8,4,.17)]; M=[]
+    for x,y,a,b,n,p in P:
+        lamp=np.clip(((s[...,1]-s[...,2])-70)/60,0,1)*blob(x,y,a,.5,b/a); rim=np.exp(-((X-x)/7)**2-((Y-y-5)/3.6)**2)*(1-lamp); M.append((lamp,rim,n,p))
+    def f(T):
+        o=s.copy()
+        for lamp,rim,n,p in M:
+            q=(n*T+p)%1; v=smooth(.0,.05,q)*smooth(.62,.56,q); gain(o,lamp,.05+.97*v); gain(o,rim,.74+.26*v)
+        return o
+    return s,f,144
+
+def organs():
+    """The organ wobbles and beats in its red jar."""
+    s=load('organs'); jar=box(29,12,55,53)*smooth(28.5,31,X)*smooth(55,52.5,X)*smooth(52,49,Y)*smooth(12,17,Y); streak=smooth(37.5,36,X)*smooth(35,38,Y); body=blob(43,35,14.5,5,1.22)*jar*(1-streak); r=s[...,0]; vein=body*np.clip((r-45)/60,0,1)*np.clip((150-r)/40,0,1); shine=np.exp(-((X-37)**2+(Y-15.5)**2)/14)
+    def beat(T): t=(3*T)%1; return np.exp(-((t-.12)/.06)**2)+.6*np.exp(-((t-.34)/.08)**2)
+    def f(T):
+        h=beat(T); dy=Y-35; sway=1.5*np.sin(TAU*T)*(-dy/14); jelly=.95*np.sin(TAU*3*T-dy*.24)+.5*np.sin(TAU*2*T+dy*.4+1); k=.085*h
+        d=warp(s,body*(sway+jelly+(X-43)*k),body*(.9*np.sin(TAU*2*T+(X-43)*.16)+dy*k*.8)); o=s.copy(); m=(jar*(1-streak)*(1-np.clip(shine*1.5,0,1)))[...,None]; o[...,:3]=s[...,:3]*(1-m)+d[...,:3]*m
+        light(o,vein,(105,12,8),.25+.9*h); gain(o,jar*(1-body),.90+.10*h); return o
+    return s,f,144
+
+def drugs():
+    """Light blobs rise, merge and sink in the pink liquid, like in a lava lamp."""
+    s=load('recdrugs'); k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k; down=lambda w:w.reshape(80,k,80,k).mean((1,3)); rg=np.random.default_rng(12); al=s[...,3]>200; tubes=[]
+    for (x0,y0,x1,y1,h0,h1),nb in zip(((29.7,19.,23.2,52.,4.7,4.6),(42.7,18.,40.5,53.,4.9,4.),(55.2,22.,57.2,51.,3.4,2.9)),(6,6,5)):
+        c=lambda v,x0=x0,y0=y0,x1=x1,y1=y1:x0+(x1-x0)*(v-y0)/(y1-y0); w=lambda v,y0=y0,y1=y1,h0=h0,h1=h1:h0+(h1-h0)*(v-y0)/(y1-y0)
+        area=((np.abs(X+.5-c(Y+.5))<w(Y+.5))&(Y>=y0)&(Y<y1-1)&al&(s[...,0]>150)).astype(float); q=[]
+        rows=np.arange(80); tone=np.stack([np.interp(rows,[y0,y0+8,(y0+y1)/2,y1-6,y1],v) for v in ([225,255,255,255,255],[14,16,24,70,110],[72,130,195,235,245])],-1)
+        side=1-.30*smooth(.45,1.,np.abs((X+.5-c(Y+.5))/w(Y+.5)))+.10*np.exp(-(((X+.5-c(Y+.5))/w(Y+.5)+.35)/.25)**2); base=tone[Y.astype(int)]*side[...,None]
+        for i in range(nb): q.append((rg.uniform(1.75,2.75)*(h1/4)**.7,(i+rg.uniform(-.25,.25))/nb,rg.uniform(-.38,.38),rg.uniform(0,1),rg.uniform(.72,1.)))
+        tubes.append((area,base,q,c,w,y0,y1))
+    def f(T):
+        o=s.copy()
+        for area,base,q,c,w,y0,y1 in tubes:
+            H=y1-y0; cu=(x-c(y))/w(y); F=np.exp(-(y1-1-y)/2.3)*1.7*(1+.25*np.sin(TAU*T+cu*2))+.55*np.exp(-(y-y0)/1.6)
+            for r,p,u,p2,top in q:
+                g=.5-.5*np.cos(TAU*(T+p)); g=s1(g); py=y1+1-g*top*(H-1); px=c(py)+(u+.22*np.sin(TAU*(T+p2)))*w(py); st=1+.35*abs(np.sin(TAU*(T+p))); F=F+(r*r)/(((x-px)*st**.5)**2+((y-py)/st)**2+.35)
+            m=down(np.clip((F-1.)*2.2+.5,0,1)); core=down(np.clip((F-1.9)/2.6,0,1)); warm=smooth(y0,y1,Y); lava=np.stack([np.full((80,80),255.),130+70*warm+50*core,225+25*warm],-1); col=base*(1-m[...,None])+lava*m[...,None]; a=area[...,None]; o[...,:3]=o[...,:3]*(1-a)+col*a
+        return o
+    return s,f,144
+
+def hand_weapons():
+    """Both barrels fire: three heavy shots from the upper one, a burst from the lower one."""
+    s=load('heavyweapons'); A=s[...,3]/255; slide=box(66,16,80,27); fixed=s*(1-slide)[...,None]; tip=s*slide[...,None]
+    shots=[('a',.06),('a',.19),('a',.32)]+[('b',.54+.062*i) for i in range(5)]
+    def f(T):
+        ka=kb=0; fl=[]
+        for g,t0 in shots:
+            p=((T-t0)%1)*N; e=np.exp(-p/(2.6 if g=='a' else 1.7))*(p<18)
+            if g=='a': ka+=np.exp(-p/3.2)*(p<24)
+            else: kb+=np.exp(-p/2.2)*(p<18)
+            if p<7: fl.append((g,p,t0))
+        w=smooth(42,31,Y); o=warp(fixed,-np.round(2*ka)*(w>.5)-np.round(kb)*(w>.5),0*w); b=warp(tip,-np.round(2*ka)-np.round(4*kb),np.round(kb)); b*=(X>=65)[...,None]; ab=b[...,3:]/255; ao=o[...,3:]/255; al=ab+ao*(1-ab); o[...,:3]=(b[...,:3]*ab+o[...,:3]*ao*(1-ab))/np.maximum(al,1e-3); o[...,3]=al[...,0]*255
+        for g,p,t0 in fl:
+            (x0,y0),ux,uy,ln,wd=((54.-np.round(2*ka),12.2),.968,-.25,21.,4.6) if g=='a' else ((77.6-np.round(4*kb),20.4+np.round(kb)),.95,-.31,9.,3.6)
+            u=(X+.5-x0)*ux+(Y+.5-y0)*uy; v=-(X+.5-x0)*uy+(Y+.5-y0)*ux; e=np.exp(-p/(2.1 if g=='a' else 1.5)); L_=ln*(.75+.25*np.sin(t0*97+p)); q=np.clip(u/L_,0,1); half=wd*(np.sqrt(q+.04)*(1-q)**.8*1.75+.15)*(.55+.45*e)
+            m=np.clip(half-np.abs(v)+.5,0,1)*(u>-.6)*(u<L_); star=np.exp(-(v/(wd*1.5))**2*2.2-np.abs(u-1.4)/1.1)
+            glow=np.exp(-((u-3)**2+v*v)/(34 if g=='a' else 16)); mm=np.clip(m+.85*star,0,1)*np.clip(e*1.7,0,1); hot=np.clip(1.25-np.abs(v)/np.maximum(half,.4)*.8-q*.7,0,1)*e**.6
+            col=np.stack([np.full((80,80),255.),130+125*np.clip(hot*1.5,0,1),25+215*np.clip(hot*1.5-.35,0,1)],-1); light(o,glow*A,(150,85,30),e); over(o,np.clip(glow*.42*e,0,1)*(1-A),(255,140,40)); over(o,mm,col)
+            if g=='a' and .5<p<6:
+                d=p*7.5; tr=np.exp(-(v/.75)**2)*smooth(d-9,d,u)*(u<d+1); over(o,tr*.9*(u>3),(255,225,150))
+        return o
+    return s,f
+
+def lobster():
+    """The pincers open and snap shut, one claw after the other."""
+    s=load('lobster'); k=4; yy,xx=np.mgrid[0:80*k,0:80*k]; x=(xx+.5)/k; y=(yy+.5)/k
+    def poly(P):
+        ins=np.zeros_like(x,bool)
+        for (ax,ay),(bx,by) in zip(P,P[1:]+P[:1]):
+            c=(ay>y)!=(by>y); ins^=c&(x<(bx-ax)*(y-ay)/((by-ay) or 1e-9)+ax)
+        return ins
+    up=lambda a:np.repeat(np.repeat(a,k,0),k,1); big=up(np.concatenate([s[...,:3]*s[...,3:]/255,s[...,3:]],-1))
+    left=(x<26)&(y>=48)
+    claws=[(poly([(18,48),(25.5,48),(27,50),(26,62),(21,67),(18,67)]),(22.2,47.),-.62,left&(x<18),(13.,48.),.20,((18,48),(17.4,61)),(y>=48),(y<51)),
+           (poly([(42.2,50),(41,47.8),(38,48),(36,50),(31,53),(28,58),(26,62),(28.6,64),(31.2,61.3),(33.2,58.8),(36.8,55.4),(40.6,51.8)]),(42.5,49.),.40,poly([(41.2,51.8),(36.8,55.4),(33.2,58.8),(31.2,61.3),(28.6,64),(26,62),(25,70),(49,71),(49,65),(47,60),(44.6,55.5),(42.6,51)]),(45.,58.),-.17,((41.6,51.2),(29.,63.4)),(x<42+(y-50)*.42),(x>38+(y-50)*.42))]
+    claws[1]=claws[1][:3]+(claws[1][3]&~claws[1][0],)+claws[1][4:]
+    def snap(T,a):
+        p=(T-a)%1; return smooth(0,.13,p)*smooth(.185,.155,p)+.75*smooth(.22,.29,p)*smooth(.335,.31,p)
+    def f(T):
+        base=big.copy(); tops=[]
+        def turn(lay,cx,cy,an,lim):
+            c,z=np.cos(an),np.sin(an); dx,dy=x-cx,y-cy; ix=np.floor((cx+dx*c+dy*z)*k).astype(int); iy=np.floor((cy-dx*z+dy*c)*k).astype(int); ok=(ix>=0)&(iy>=0)&(ix<80*k)&(iy<80*k)&lim
+            return lay[np.clip(iy,0,80*k-1),np.clip(ix,0,80*k-1)]*ok[...,None]
+        def finger(px,py,qx,qy,an,hb,bend,lit):                  # the finger that comes out from behind the big one, in the claw's own blue
+            c,z=np.cos(an),np.sin(an); ux,uy=qx-px,qy-py; ln=np.hypot(ux,uy); ux,uy=(ux*c-uy*z)/ln,(ux*z+uy*c)/ln; u=((x-px)*ux+(y-py)*uy)/ln; v=(-(x-px)*uy+(y-py)*ux)-bend*4*u*(1-u); w=np.clip(u,0,1)
+            h=hb*np.sqrt(np.clip(1-w**1.7,0,1)); on=(u>-.12)&(u<1)&(np.abs(v)<h); ins=np.clip((h-np.abs(v)-.85)/.5,0,1)*(u<.93); k_=np.clip(.55+.5*lit*v/np.maximum(h,.3),0,1)[...,None]; col=(np.array([54,84,146.])*(1-k_)+np.array([140,178,238.])*k_)*(.62+.38*smooth(-.05,.35,u))[...,None]
+            col=np.array([8,12,22.])*(1-ins[...,None])+col*ins[...,None]; return np.concatenate([col,np.full(x.shape+(1,),255.)],-1)*on[...,None]
+        for (m,p1,a1,big_,p2,a2,((ax,ay),(bx,by)),lim,root),a,F in zip(claws,(.52,.04),((21.,46.,18.8,60.5,-.46,2.7,-.8,1.),(42.5,50.5,28.8,62.6,.50,2.9,.9,1.))):
+            g=snap(T,a)
+            if g<.01: continue
+            n=np.hypot(bx-ax,by-ay); t=((x-ax)*(bx-ax)+(y-ay)*(by-ay))/n; dist=np.abs((x-ax)*(by-ay)-(y-ay)*(bx-ax))/n; edge=(dist<.75)&(t>0)&(t<n)&m
+            body=big*big_[...,None]; body[edge]=(9,13,24,255);
+            base=base*(~m)[...,None]; base=base*(~(big_&~root))[...,None]; tops+=[turn(big*m[...,None],*p1,0,lim)*(1-smooth(0,.25,g)),finger(*F[:4],F[4]*g,*F[5:])*lim[...,None]*smooth(0,.25,g),turn(body,*p2,a2*g,lim)]
+        for q in tops: base=q+base*(1-q[...,3:]/255)
+        o=base.reshape(80,k,80,k,4).mean((1,3)); o[...,:3]*=255/np.maximum(o[...,3:],1e-3); return o
+    return s,f
+
+ITEMS=[organics,organs,drugs,hand_weapons,lobster,shrouded_substrate,shrouded_thunderhead,shrouded_mantle,shrouded_lens,heavy_machinery,planetkiller,janus,wormhole_anchor,wormhole_scanner,fragment_fabricator,threat_processing_unit,supplies,fuel,alpha_core,gamma_core,beta_core,omega_core,rare_metals,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:

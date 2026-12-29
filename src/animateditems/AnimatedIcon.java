@@ -54,6 +54,11 @@ final class AnimatedIcon {
         {"shrouded_mantle", "shrouded_mantle", 144},
         {"shrouded_lens", "shrouded_lens", 144},
         {"heavy_machinery", "heavymachinery", 96},
+        {"organics", "organics", 144},
+        {"organs", "organs", 144},
+        {"drugs", "recdrugs", 144},
+        {"hand_weapons", "heavyweapons", 96},
+        {"lobster", "lobster", 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */

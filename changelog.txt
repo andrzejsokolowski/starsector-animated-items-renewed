@@ -1,3 +1,10 @@
+Version 0.10.0 (2026-12-29)
+- Organics: the green lamp on each cylinder flashes at its own pace.
+- Harvested Organs: the organ wobbles and beats in its jar.
+- Recreational Drugs: light blobs rise and sink like in a lava lamp.
+- Heavy Armaments: both barrels fire.
+- Lobster: the pincers open and snap shut.
+
 Version 0.9.0 (2026-12-29)
 - Shrouded Substrate: the orb rotates.
 - Shrouded Thunderhead: lightning strikes in changing shapes and lights up the cloud.
