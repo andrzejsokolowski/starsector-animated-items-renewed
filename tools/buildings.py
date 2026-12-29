@@ -558,33 +558,40 @@ def techmining():
 
 def orbital_works():
     s=load('orbital_works'); R,G,B=s[...,0],s[...,1],s[...,2]; lum=s.mean(-1); LX=X+.5; LY=Y+.5; SEC=12.
-    # Welders work along the hull, two at a time: each seam flickers blue-white, lights the plates around it and sheds sparks that float off.
-    seams=[((68,26),(82,21),.00,.30),((73,40),(80,55),.24,.56),((90,46),(93,60),.50,.80),((86,13),(84,24),.72,1.04),((79,60),(86,66),.06,.20)]; r=np.random.default_rng(5); W_=[]
-    for i,(a,c,t0,t1) in enumerate(seams):
-        arc=beat(20+i,(37,53,71)); stop=beat(40+i,(9,13,22)); P=[]
-        for j in range(int(70*(t1-t0)/.3)):
-            T0=t0+(t1-t0)*(j+r.uniform())/int(70*(t1-t0)/.3); an=r.uniform(0,TAU); v=r.uniform(4,15); P.append((T0,an,v,r.uniform(.4,1.1)))
-        W_.append((a,c,t0,t1,arc,stop,P))
-    def weld(w,T):
-        a,c,t0,t1,arc,stop,_=w; u=((T-t0)%1)/(t1-t0)
-        if u>=1: return None
-        on=float(smooth(-.35,-.05,np.array(stop(T))))*float(smooth(0,.05,np.array(u))*(1-smooth(.95,1,np.array(u)))); return a[0]+(c[0]-a[0])*u,a[1]+(c[1]-a[1])*u,on*(.72+.28*arc(T))
+    # The small arm at the top left reaches for the ship, welds its side in three places and goes back. Sparks come only from where it welds.
+    arm=inside([(24.6,.6),(30,.8),(33.4,3.8),(33.4,7.6),(44.6,7.6),(46,11),(48.5,12.8),(52.3,12.8),(52.3,16.3),(46,16.4),(43.4,15.4),(43,19.2),(41,21.4),(41.4,22.4),(45.4,23.6),(45.4,25.4),(42,25.4),(38.4,23.4),(34,22.6),(30.6,18.4),(28.8,17),(27.6,18.8),(22,17.4),(18.6,15),(18.6,12),(20.4,10.4),(18.6,10),(18.6,7.6),(20.4,6.4),(20.4,3.6),(24.6,3.4)],.3)
+    body=np.concatenate([s*arm[...,None],arm[...,None]],-1); m=blur(arm,.5)>.05
+    plate=inside([(34.5,24.5),(35.2,12.5),(44,9.6),(50.5,12.6),(52.3,24),(46.5,29.3)],.4); tan=(R-B>38)&(lum>70)&(plate>.5)&~m; hole=s.copy()      # what the arm hides: the gold plate and dark space
+    near=np.stack([blur(s[...,c]*tan,5)/np.maximum(blur(tan*1.,5),1e-4) for c in range(3)],-1); dark=np.array([6,6,14.]); hole=np.where(m[...,None],near*plate[...,None]+dark*(1-plate[...,None]),s)
+    KEY=[(0,0,0),(.05,0,0),(.15,4,6),(.30,4,6),(.345,3,3),(.39,7,3),(.54,7,3),(.585,6,0),(.63,9,0),(.77,9,0),(.90,0,0),(1.,0,0)]      # it stands on whole pixels while it welds: sharp
+    def place(T):
+        T%=1
+        for (t0,a0,b0),(t1,a1,b1) in zip(KEY,KEY[1:]):
+            if T<=t1: u=(T-t0)/(t1-t0); u=u*u*(3-2*u); return a0+(a1-a0)*u,b0+(b1-b0)*u
+    arc=beat(20,(37,53,71)); slow=beat(21,(9,13,22)); up=lambda T,a,b:float(smooth(a,a+.012,np.array(T))*(1-smooth(b-.012,b,np.array(T))))
+    def on(T): T%=1; return max(up(T,.155,.295),up(T,.395,.535),up(T,.635,.765))*(.80+.14*arc(T)+.10*slow(T))
+    r=np.random.default_rng(5); SP=[]
+    for i in range(150):
+        T0=(i+r.uniform())/150
+        if on(T0)>.3: an=np.deg2rad(r.uniform(75,175)); SP.append((T0,an,r.uniform(10,24),r.uniform(.16,.42)))      # down and back, away from the hull
     row=[(106,1),(111.5,7.7),(115.3,13.4),(128,29.2),(132.2,36.6),(137.3,45.2)]; run=[(x,y,2.2,.75,(lambda T,i=i:2*pulse(3,-i/7,.16,.12)(T)-.45)) for i,(x,y) in enumerate(row)]
     amber=[(x,y,1.3,.85,(lambda T,t=t:2*pulse(2,t,.5,.12)(T)-1.)) for x,y,t in [(49.5,4,0),(55.6,10.4,.1),(61.5,11.5,.2),(66.5,11.5,.3),(141.5,6.7,.5),(161,35.5,.65),(52,78.5,.55),(60,82.5,.65),(67.5,84.5,.75)]]
-    jet=smooth(60,150,R-B)*(LX<37)*(LX>27)*(LY>74)*(LY<88); jb=beat(9,(5,11,17)); flood=[(40,17.5,5.5,.10,beat(11,(2,3))),(64,34,5,.08,beat(12,(3,4)))]
+    jet=smooth(60,150,R-B)*(LX<37)*(LX>27)*(LY>74)*(LY<88); jb=beat(9,(5,11,17)); tip=(48.5,20.5); WELD=[(.155,.295,4,6),(.395,.535,7,3),(.635,.765,9,0)]
     def f(T):
-        o=s.copy(); lights(o,run+amber+flood,T); o*=(1+.28*jet*jb(T))[...,None]
-        for w in W_:
-            v=weld(w,T)
-            if v:
-                x,y,k=v; d=np.hypot(LX-x,LY-y); o*=(1+k*.65*np.exp(-(d/8)**2)*(.35+.65*smooth(20,90,lum)))[...,None]; glowing(o,np.exp(-(d/5.5)**2),k*.36,(120,170,255)); glowing(o,np.exp(-(d/1.25)**2),k*1.25,(230,240,255))
-            pts=[]
-            for T0,an,vel,life in w[6]:
-                t=((T-T0)%1)*SEC; q=weld(w,T0%1)
-                if t<life and q and q[2]>.3:
-                    for lag,a in ((0,1.),(.035,.5),(.07,.22)): z=max(t-lag,0); m=vel*(1-np.exp(-z*1.6))/1.6*1.4; pts.append((q[0]+m*np.cos(an),q[1]+m*np.sin(an),a*(1-smooth(.35,1,t/life)),.45))
-            dots(o,pts,(255,226,170))
-        return o
+        o=hole.copy(); lights(o,run+amber,T); o*=(1+.28*jet*jb(T))[...,None]; dx,dy=place(T); k=on(T)
+        
+        for t0,t1,wx,wy in WELD:                              # the welded spot glows orange and cools
+            hot=float(smooth(t0+.02,t1,np.array(T))*(1-smooth(t1+.01,t1+.17,np.array(T)))); w=np.exp(-(np.hypot(LX-tip[0]-wx,LY-tip[1]-wy)/1.7)**2)*hot; o=o*(1-w[...,None])+np.array([255,120,25.])*w[...,None]
+        h=sample(body,X-dx,Y-dy); o=o*(1-h[...,3:])+h[...,:3]
+        if k>.01:
+            x,y=tip[0]+dx,tip[1]+dy; d=np.hypot(LX-x,LY-y); lit=o.mean(-1); o*=1+(k*np.exp(-(d/11)**2)*(.35+.65*smooth(20,90,lit))*(1-smooth(150,230,lit)))[...,None]*np.array([.15,.45,.9]); o*=1-(min(k,1)*np.exp(-(d/6.5)**2)*smooth(110,220,lit))[...,None]*np.array([.62,.30,0]); glowing(o,np.exp(-(d/4)**2)*(1-smooth(120,220,lit)),k*.5,(70,140,255)); glowing(o,np.exp(-(d/1.7)**2),k*1.6,(230,240,255))
+        pts=[]
+        for T0,an,v,life in SP:
+            t=((T-T0)%1)*SEC
+            if t<life:
+                x0,y0=place(T0)
+                for lag,a in ((0,1.),(.03,.5),(.06,.22)): z=max(t-lag,0); pts.append((tip[0]+x0+v*z*np.cos(an),tip[1]+y0+v*z*np.sin(an),.85*a*(1-smooth(.4,1,t/life)),.45))
+        dots(o,pts,(255,205,120)); return o
     return s,f
 
 PINK=np.array([.62,1.45,.95])       # a dimmer pink lamp turns redder, not grey
