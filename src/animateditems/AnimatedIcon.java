@@ -41,6 +41,13 @@ final class AnimatedIcon {
         {"dealmaker_holosuite", "holosuite", 96},
         {"alpha_core", "ai_core_alpha", 96},
         {"ore", "ore", 96},
+        {"gamma_core", "ai_core_gamma", 96},
+        {"beta_core", "ai_core_beta", 96},
+        {"omega_core", "ai_omega_core", 96},
+        {"rare_ore", "rareore", 96},
+        {"metals", "materials", 96},
+        {"rare_metals", "raremetals", 96},
+        {"luxury_goods", "luxurygoods", 96},
     };
 
     /** Read once per game start: textures live as long as the game does. */

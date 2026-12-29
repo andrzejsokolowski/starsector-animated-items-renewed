@@ -1,7 +1,7 @@
 # Animated Items - Renewed
 
-A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the Alpha
-Core and ore.
+A Starsector mod. Item icons move, in cargo and in colonies: so far all 14 colony items of the base game, the AI
+cores, ores, metals and luxury goods.
 
 | Item | What moves |
 | --- | --- |
@@ -20,6 +20,10 @@ Core and ore.
 | Combat Drone Replicator | Welding flashes and sparks |
 | Dealmaker Holosuite | The two figures talk, scan lines cross the picture |
 | Alpha Core | Signals run along the circuits, down the cable and out to the fibers |
+| Gamma Core | Its four lamps light up in turn, signals run along the red wiring and the cable |
+| Beta Core | The two green chips pulse, signals run along the wiring and the cable |
+| Omega Core | Its rings pulse in turn, light drifts through the crystal, the spines stir |
+| Transplutonic ore, metals, transplutonics, luxury goods | A passing light glints on them |
 | Ore | A passing light catches the stones and the metal in them |
 
 If another mod has replaced an icon, that icon stays as the other mod made it.

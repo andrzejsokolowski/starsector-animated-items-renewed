@@ -1,4 +1,4 @@
-"""Paints the animation frames of 14 items (12 colony items, the Alpha Core, ore) over the game's own 80x80 icons.
+"""Paints the animation frames of the items listed in ITEMS over the game's own 80x80 icons.
 
     python tools/animate.py [item ids...]     frames go to build/frames/<item>.npy, a preview to build/preview/<item>.png
 
@@ -315,7 +315,110 @@ def ore():
         return o
     return s,f
 
-ITEMS=[alpha_core,ore,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
+def cable(s,cab,start,split,tips,cord_col,fib_col,tip_col,tint):
+    """Light that runs down an AI core's cable and out to the fibre tips, twice a loop."""
+    lum=L(s); cab=cab.astype(float); run=along(1+30*(1-cab),[start]); run=run/run[(X>=split)&(cab>0)].max()
+    fib=cab*(X>=split+1)*np.clip((s[...,:3].max(-1)-35)/90,0,1); cord=cab*(X<split+2)*np.clip(lum/110,0,1); far=[run[int(y),int(x)] for x,y in tips]
+    def go(o,T):
+        c=bump(run*.9-2*T+.25,.055); light(o,cord*c,cord_col,1.05); gain(o,fib,.84); light(o,fib*c,fib_col,1.1)
+        for (x,y),d in zip(tips,far):
+            k=bump(d*.9-2*T+.25,.085); r2=(X+.5-x)**2+(Y+.5-y)**2; w=np.exp(-r2/16.)*(X>split)
+            gain(o,np.clip(np.exp(-r2/7.)*1.3,0,1),.66+.5*k,tint); light(o,w,tip_col,.75*k); o[...,3]=np.maximum(o[...,3],np.where(X>split,w*k*150,0))
+    return go
+
+def gamma_core():
+    s=load('ai_core_gamma'); r,g,b=hue(s); lum=L(s); A=s[...,3]>60; rad=np.hypot((X-36.3)/22,(Y-35)/20.5); disc=1-smooth(.86,.92,rad)
+    lamps=[(36.6,37.2),(39.4,35.8),(42.2,33.8),(45.4,32.)]; lamp=[np.exp(-((X+.5-x)**2+(Y+.5-y)**2)/4.) for x,y in lamps]
+    red=np.clip((r-62)/60,0,1)*disc*(1-np.clip(sum(lamp),0,1)); way=along(1+7*(1-red)**2,[(41,35)])
+    pale=np.clip((lum-120)/90,0,1)*disc*(1-np.clip(sum(lamp),0,1)); near=np.exp(-((X-41)**2+(Y-35)**2)/190)*disc
+    go=cable(s,(lum*A>34)&(((Y>47)&(X<50)&(rad>1.06))|((X>=49)&(Y>43)&(X+Y>105))),(17,49),49,[(64.3,47.6),(67.2,47.8),(73.8,48),(75.3,52.5),(69.6,57.7),(64.4,65)],(125,80,70),(120,130,90),(165,150,110),(1.2,1.1,1.4))
+    on=[(0,.0),(1,.07),(2,.14),(3,.21)]
+    def f(T):
+        o=s.copy(); tot=0
+        for i,ph in on:
+            k=np.clip(bump(2*T-ph,.10)+.55*bump(4*T-ph*1.5-.55,.05),0,1); tot=tot+k; gain(o,np.clip(lamp[i]*1.3,0,1),.50+.62*k,(.12,.75,2.2)); light(o,lamp[i],(70,90,90),.9*k)
+        gain(o,red,.70+.12*wave(T,2)); light(o,red*bump(way/26-2*T+.1,.12),(150,75,40),1.1); light(o,near,(70,26,10),.30*tot); light(o,pale*near,(70,45,30),.35*tot); go(o,T); return o
+    return s,f
+
+def beta_core():
+    s=load('ai_core_beta'); r,g,b=hue(s); lum=L(s); A=s[...,3]>60; body=(Y<59)*(1-box(0,51,29,80))
+    big=(34.8,25.); small=(42.3,35.5); G=np.exp(-((X+.5-big[0])**2+(Y+.5-big[1])**2)/42.); H=np.exp(-((X+.5-small[0])**2+(Y+.5-small[1])**2)/15.)
+    green=np.clip((g-14)/45,0,1)*body; wire=green*(1-np.clip(1.2*G+1.2*H,0,1)); way=along(1+7*(1-green)**2,[(34,24)])
+    metal=np.clip((np.minimum(s[...,0],s[...,1])-s[...,2]-20)/60,0,1)*body; sheen=np.exp(-((X-34.8)**2+(Y-25)**2)/330)*A*(s[...,3]>200)
+    go=cable(s,(lum*A>34)&(((X<29)&(Y>51)&(Y<62))|((X<43)&(Y>=60))|((X>=42)&(Y>52)&(X+Y>106))),(26,52),42,[(55.8,56.6),(59.2,56.8),(66,57),(67.5,61.4),(61.8,66.7),(56.4,74)],(115,95,55),(95,140,75),(130,165,105),(1.5,.9,1.3))
+    n=flow(7,9,6,10,churn=2)
+    def f(T):
+        o=s.copy(); a=bump(2*T,.15); c=bump(2*T-.16,.12)
+        gain(o,np.clip(G*1.4,0,1)*np.clip(green+(lum>190),0,1),.70+.36*a+.07*n(T),(2.4,.12,2.2)); light(o,G*(.35+green),(90,110,85),.75*a)
+        gain(o,np.clip(H*1.4,0,1),.72+.36*c,(1.9,.12,2.2)); light(o,H,(85,95,80),.75*c)
+        gain(o,wire,.80,(1.3,.8,1.2)); light(o,wire*bump(way/34-2*T+.02,.10),(95,140,60),1.15); light(o,wire*bump(way/20-4*T+.5,.08),(35,70,20),.7)
+        light(o,sheen*metal,(22,52,14),.8*a); go(o,T); return o
+    return s,f
+
+def omega_core():
+    s=load('ai_omega_core'); r,g,b=hue(s); lum=L(s); al=s[...,3]; solid=smooth(150,230,al)
+    eye=[(blob(41.9,28.5,7.2,1.6),0.),(blob(21.6,39.4,2.6,1.2,2.4),.34),(blob(53.4,53.6,4.6,1.4,.75),.67)]
+    grid=blob(40,49,9.5,3.5,1.25)*solid; pink=np.clip((np.minimum(s[...,0],s[...,2])-s[...,1]-25)/60,0,1)*solid
+    fine=np.clip((lum-blur(lum,2.2)+4)/34,0,1)*solid; way=along(1+6*(1-fine)**2,[(42,36),(53,53),(22,40)])
+    spikes=[(20,9,.0),(10,18,.35),(60,10,.6),(72,33,.15),(74,46,.8),(5,50,.5),(13,71,.25),(58,70,.7)]
+    out=[(np.exp(-((X-x)**2+(Y-y)**2)/52.),np.arctan2(y-40,x-40),ph) for x,y,ph in spikes]; edge=smooth(24,31,np.hypot(X-40,Y-39))
+    cell=np.random.default_rng(3).random((80,80)); cell2=np.random.default_rng(8).integers(2,6,(80,80)); n1=flow(2,30,24,-12); n2=flow(9,18,-14,10,churn=2)
+    facet=np.clip((s[...,2]-90)/120,0,1)*solid
+    def f(T):
+        dx=0*X; dy=0*X; spark=0*X
+        for m,a,ph in out:
+            w=np.sin(TAU*(2*T+ph))*.75+np.sin(TAU*(3*T+ph*2))*.4; m=m*edge; dx=dx-np.sin(a)*w*m; dy=dy+np.cos(a)*w*m; spark=spark+m*bump(2*T-ph,.13)
+        o=warp(s,dx,dy); blue=np.clip((o[...,2]-o[...,0])/90,0,1)*(o[...,3]>30); light(o,spark*blue,(80,130,90),1.0)
+        n=n1(T)*.7+n2(T)*.4; gain(o,facet,1+.17*n,(1.3,1.2,.5)); light(o,facet*np.clip(n-.15,0,1),(22,20,30),.9)
+        tw=(np.sin(TAU*(cell2*T+cell))>.72); light(o,grid*tw,(70,75,55),.75); gain(o,grid*(np.sin(TAU*(cell2*T+cell+.45))>.8),.72)
+        light(o,fine*bump(way/24-2*T,.11),(80,85,70),.8); k=wave(T,1,.1); light(o,pink,(70,8,45),.8*bump((X+Y)/60-2*T,.18)); gain(o,pink,.94+.08*k)
+        for m,ph in eye:
+            p=bump(2*T-ph,.14); gain(o,m,.80+.26*p,(1.5,1.1,.5)); light(o,m,(75,90,60),.65*p)
+        return o
+    return s,f
+
+def glint(name,pos,face,spots,face_col,spot_col,width=.085,amt=.95,base=.96):
+    """Light passes over the painted faces once a loop, then rests. pos: when it reaches a pixel, 0 to 1."""
+    s=load(name); A=(s[...,3]>200).astype(float)
+    def f(T):
+        o=s.copy(); at=-.25+T*1.75; w=np.exp(-((pos-at)/width)**2); gain(o,A,base+(1-base)*3.5*np.exp(-((pos-at+.05)/.17)**2)*A); light(o,face*w,face_col,amt)
+        for x,y in spots:
+            k=np.exp(-((at-pos[int(y),int(x)]-.02)/.045)**2); d=(X-x)**2+(Y-y)**2; light(o,A*np.exp(-d/1.3),spot_col,.9*k); light(o,A*np.exp(-d/9),np.asarray(spot_col)*.32,.6*k)
+        return o
+    return s,f
+def brightest(s,where,count,apart):
+    c=np.clip(L(s)-blur(L(s),1.8),0,60)*where*(s[...,3]>200); out=[]
+    for _ in range(count):
+        y,x=np.unravel_index(c.argmax(),c.shape); out.append((x,y)); c=c*(np.hypot(X-x,Y-y)>apart)
+    return out
+def patches(seed,size=6):                                    # each patch catches the light a little earlier or later
+    lag=blur(np.kron(np.random.default_rng(seed).random((80//size+1,80//size+1)),np.ones((size,size)))[:80,:80],1.2); return (lag-lag.mean())/lag.std()
+
+def rare_ore():
+    s=load('rareore'); A=(s[...,3]>200); lum=L(s); r,g,b=hue(s)
+    face=np.clip((lum-70)/110,0,1)*A*(1-.55*np.clip((lum-205)/50,0,1))
+    return glint('rareore',(X*.86+Y*.5)/100+patches(21,7)*.04,face,brightest(s,lum>150,10,8),(45,95,125),(200,245,255),amt=1.05,base=.90)
+
+def metals():
+    s=load('materials'); lum=L(s); A=s[...,3]>200
+    level=np.clip(np.floor((Y-14)/13),0,3)                                                  # four plates, the light steps down them
+    top=(lum>185)&(Y<30); pos=np.where(top,(X*.9+Y*.3)/110,(X*.95)/100+.06+level*.075); face=np.clip((lum-55)/110,0,1)*A
+    return glint('materials',pos,face,[(35,26),(35,40),(35,53),(8,18),(68,16)],(85,72,52),(255,238,210),width=.075,amt=.9,base=.95)
+
+def rare_metals():
+    s=load('raremetals'); lum=L(s); A=s[...,3]>200; pos=np.full((80,80),2.); C=[(38.7,10,12,55,17.5),(23.1,10,24,68,29.8),(54.4,10.2,25,68,31.)]
+    for i,(cx,hw,y0,y1,lid) in enumerate(C):                                                 # a bright line that travels round each cylinder
+        m=(np.abs(X+.5-cx)<=hw)&(Y>=y0)&(Y<=y1)&((X+.5-cx)**2/hw**2+((Y-lid)/6.2)**2<1.1)|(np.abs(X+.5-cx)<=hw)&(Y>lid)&(Y<=y1)
+        if i==0: m=m&~((np.abs(X+.5-54.4)<=10.4)&(Y>30-5.5*np.sqrt(np.clip(1-((X+.5-54.4)/10.4)**2,0,1))))&~((np.abs(X+.5-23.1)<=10.2)&(Y>29-5.5*np.sqrt(np.clip(1-((X+.5-23.1)/10.2)**2,0,1))))
+        turn=np.arcsin(np.clip((X+.5-cx)/hw,-1,1))/np.pi+.5; pos=np.where(m,[.22,.06,.38][i]+turn*.42-np.where(Y<lid+5,.03,0),pos)
+    return glint('raremetals',pos,np.clip((lum-40)/110,0,1)*A,[(23,28),(38,17),(55,30)],(80,85,115),(235,240,255),width=.06,amt=1.,base=.94)
+
+def luxury_goods():
+    s=load('luxurygoods'); lum=L(s); A=s[...,3]>200; gold=np.clip((np.minimum(s[...,0],s[...,1])-s[...,2]-22)/50,0,1)*A; dark=np.clip((lum-14)/60,0,1)*A*(1-gold)
+    chain=brightest(s,(gold>.5)&(X>48)&(Y>26)&(Y<56),6,4); bar=[(33,48),(34,59)]; clasp=[(33,16),(28,20)]
+    return glint('luxurygoods',(X*.86+Y*.5)/100,np.clip(gold*np.clip((lum-45)/80,0,1)+.35*dark,0,1),chain+bar+clasp,(115,92,48),(255,240,190),width=.08,amt=1.,base=.95)
+
+ITEMS=[alpha_core,ore,gamma_core,beta_core,omega_core,rare_ore,metals,rare_metals,luxury_goods,corrupted_nanoforge,synchrotron,orbital_fusion_lamp,coronal_portal,mantle_bore,catalytic_core,soil_nanites,biofactory_embryo,plasma_dynamo,cryoarithmetic_engine,drone_replicator,dealmaker_holosuite]
 def main(names):
     os.makedirs(ROOT+'/build/frames',exist_ok=True); os.makedirs(ROOT+'/build/preview',exist_ok=True)
     for fn in ITEMS:

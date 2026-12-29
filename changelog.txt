@@ -1,3 +1,7 @@
+Version 0.4.0 (2026-12-29)
+- The Gamma, Beta and Omega Cores move.
+- Transplutonic ore, metals, transplutonics and luxury goods glint.
+
 Version 0.3.0 (2026-12-29)
 - The Alpha Core moves: signals run along its circuits, down the cable and out to the fibers.
 - Ore glints.
