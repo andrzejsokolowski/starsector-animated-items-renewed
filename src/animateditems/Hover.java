@@ -16,7 +16,9 @@ import com.fs.state.AppDriver;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,6 +56,23 @@ final class Hover {
     private static MethodHandle fieldValue;
     private static boolean failed;
 
+    /** Nanoseconds a search may take of one screen frame. */
+    private static final long ENOUGH = 1_000_000;
+    /** Nanoseconds from the start of one search to the next. */
+    private static final long SCREEN_PAUSE = 160_000_000;
+    private static final long MOUSE_PAUSE = 40_000_000;
+
+    /** The search that is going on: parts still to look at, and what those looked at hold inside. */
+    private static final Deque<Part> TO_VISIT = new ArrayDeque<>();
+    private static final List<Part> INSIDE = new ArrayList<>();
+    /** Looked at in this search: the same part is held by several others, on a building menu ten times on average. */
+    private static final Set<Part> VISITED = new HashSet<>();
+    private static Set<String> finding;
+    private static Set<String> seen = new HashSet<>();
+    private static boolean atMouse;
+    private static long lastSearch;
+    private static int failures;
+
     private Hover() {}
 
     /** Where to look: at the mouse, or in a rectangle (the screen, inside a list the part of it that shows). */
@@ -71,46 +90,86 @@ final class Hover {
         }
     }
 
-    /** Under the mouse. Null when the screen cannot be read: then every icon moves. */
-    static Set<String> icons() {
-        float x = Global.getSettings().getMouseX();
-        float y = Global.getSettings().getMouseY();
-        return find(new Look(true, x, y, x, y));
-    }
-
-    /** Anywhere on the screen. Null when the screen cannot be read. */
-    static Set<String> onScreen() {
-        return find(new Look(false, 0f, 0f, Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight()));
-    }
-
-    private static Set<String> find(Look look) {
-        if (failed) return null;
-        try {
-            Set<String> found = new HashSet<>();
-            Object state = AppDriver.getInstance().getCurrentState();
-            if (state == null) return found;
-            // The Codex opens on a layer of its own, above everything else.
-            UIPanelAPI codex = panel(state, "getOverlayPanelForCodex");
-            boolean open = codex != null && !codex.getChildrenCopy2().isEmpty();
-            if (open) visit(codex, look, true, false, found);
-            if (!open || !look.mouse) visit(panel(state, "getScreenPanel"), look, true, false, found);
-            return found;
-        } catch (Throwable t) {
-            failed = true;
-            LOG.error("Animated Items - Renewed: cannot tell which icons are on the screen, so all of them move", t);
-            return null;
-        }
-    }
-
     /**
-     * One screen part and what is in it. Parts may stick out of what holds them (the first building card
-     * does), so only scrolling lists, which cut off their contents, are skipped when the mouse is elsewhere.
+     * A screen part to look at.
      *
      * @param onHolder what is looked at (the mouse, the screen) is on the part that holds this one
      * @param inRow the mouse is on the list row this part is in: anywhere in the row counts
      */
-    private static void visit(Object part, Look look, boolean onHolder, boolean inRow, Set<String> found)
-            throws Throwable {
+    private record Part(Object part, Look look, boolean onHolder, boolean inRow) {}
+
+    /**
+     * What is at the mouse, or anywhere on the screen, as the last finished search found it. The search takes a few
+     * milliseconds when much is open, so every screen frame does only a little of it. Null when the screen cannot be read:
+     * then every picture moves.
+     */
+    static Set<String> look(boolean mouse) {
+        if (failed) return null;
+        long now = System.nanoTime();
+        if (mouse != atMouse) {
+            atMouse = mouse;
+            TO_VISIT.clear();
+            finding = null;
+            seen = new HashSet<>();
+        }
+        try {
+            if (finding == null) {
+                if (now - lastSearch < (mouse ? MOUSE_PAUSE : SCREEN_PAUSE)) return seen;
+                lastSearch = now;
+                begin(mouse);
+            }
+            while (!TO_VISIT.isEmpty()) {
+                Part next = TO_VISIT.pop();
+                if (!VISITED.add(next)) continue;
+                visit(next);
+                // Last in, first out: turned round, so that parts come in the order they are drawn.
+                for (int i = INSIDE.size() - 1; i >= 0; i--) TO_VISIT.push(INSIDE.get(i));
+                INSIDE.clear();
+                if (System.nanoTime() - now > ENOUGH) return seen;
+            }
+            seen = finding;
+            finding = null;
+            VISITED.clear();
+            failures = 0;
+        } catch (Throwable t) {
+            TO_VISIT.clear();
+            INSIDE.clear();
+            finding = null;
+            // A window may close halfway through a search. Only when it never works, give up.
+            if (++failures < 5) return seen;
+            failed = true;
+            LOG.error("Animated Items - Renewed: cannot tell which pictures are on the screen, so all of them move", t);
+            return null;
+        }
+        return seen;
+    }
+
+    private static void begin(boolean mouse) throws Throwable {
+        finding = new HashSet<>();
+        VISITED.clear();
+        Object state = AppDriver.getInstance().getCurrentState();
+        if (state == null) return;
+        float x = Global.getSettings().getMouseX();
+        float y = Global.getSettings().getMouseY();
+        Look look = mouse ? new Look(true, x, y, x, y)
+                : new Look(false, 0f, 0f, Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight());
+        // The Codex opens on a layer of its own, above everything else.
+        UIPanelAPI codex = panel(state, "getOverlayPanelForCodex");
+        boolean open = codex != null && !codex.getChildrenCopy2().isEmpty();
+        if (!open || !mouse) TO_VISIT.push(new Part(panel(state, "getScreenPanel"), look, true, false));
+        if (open) TO_VISIT.push(new Part(codex, look, true, false));
+    }
+
+    /**
+     * One screen part; what is in it goes to INSIDE. Parts may stick out of what holds them (the first building card
+     * does), so only scrolling lists, which cut off their contents, are skipped when the mouse is elsewhere.
+     */
+    private static void visit(Part next) throws Throwable {
+        Object part = next.part;
+        Look look = next.look;
+        boolean onHolder = next.onHolder;
+        boolean inRow = next.inRow;
+        Set<String> found = finding;
         if (!(part instanceof UIComponentAPI)) return;
         UIComponentAPI component = (UIComponentAPI) part;
         if (component.getOpacity() <= 0f || fadedOut(part)) return;
@@ -122,7 +181,10 @@ final class Hover {
             return;
         }
         // A pop-up lies over everything drawn before it.
-        if (look.mouse && isPopup(part.getClass())) found.clear();
+        if (look.mouse && isPopup(part.getClass())) {
+            found.clear();
+            VISITED.clear();
+        }
         PositionAPI position = component.getPosition();
         boolean on = inRow || look.at(position);
         if (!on && (part instanceof ScrollPanelAPI || part instanceof CargoStackView)) return;
@@ -145,7 +207,7 @@ final class Hover {
         float height = position == null ? 0f : position.getHeight();
         boolean row = look.mouse && (inRow || on && height >= 1f && height <= ROW_HEIGHT);
         if (part instanceof UIPanelAPI)
-            for (UIComponentAPI child : ((UIPanelAPI) part).getChildrenCopy2()) visit(child, within, on, row, found);
+            for (UIComponentAPI child : ((UIPanelAPI) part).getChildrenCopy2()) INSIDE.add(new Part(child, within, on, row));
         for (Object method : hiddenParts(part.getClass())) {
             Object held;
             try {
@@ -153,8 +215,8 @@ final class Hover {
             } catch (ReflectiveOperationException notReady) {
                 continue; // Some parts fail when asked before they are filled: nothing to see there yet.
             }
-            if (held instanceof List) for (Object one : (List<?>) held) visit(one, within, on, row, found);
-            else visit(held, within, on, row, found);
+            if (held instanceof List) for (Object one : (List<?>) held) INSIDE.add(new Part(one, within, on, row));
+            else INSIDE.add(new Part(held, within, on, row));
         }
     }
 

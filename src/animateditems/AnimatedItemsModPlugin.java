@@ -8,7 +8,7 @@ public class AnimatedItemsModPlugin extends BaseModPlugin {
     @Override
     public void onApplicationLoad() {
         Settings.load();
-        AnimatedIcon.all();
+        AnimatedIcon.prepare();
     }
 
     @Override

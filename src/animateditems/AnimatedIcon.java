@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
@@ -21,9 +22,6 @@ import org.lwjgl.opengl.GL13;
 final class AnimatedIcon {
 
     private static final Logger LOG = Global.getLogger(AnimatedIcon.class);
-
-    /** Cells in a row of a sheet. */
-    private static final int COLUMNS = 10;
 
     /** Special item or trade good id, the game's icon file, frames in the sheet, steps of rest after the last frame. */
     private static final Object[][] ITEMS = {
@@ -88,13 +86,20 @@ final class AnimatedIcon {
 
     /** Every row of the tables, whether it is loaded or not. */
     private static final List<Source> SOURCES = new ArrayList<>();
-    /** Read once per game start: textures live as long as the game does. */
+    /** The pictures of the mods that are there, not read yet. */
+    private static final List<Source> WAITING = new ArrayList<>();
+    /** Read so far: textures live as long as the game does. */
     private static final List<AnimatedIcon> LOADED = new ArrayList<>();
     /** The file of each, by the texture the game keeps it in. */
     private static final Map<Integer, String> PATHS = new HashMap<>();
-    private static boolean firstLoad = true;
-    /** Icons whose mod is not there. */
-    private static int absent;
+    /** Every how many screen frames the opened pieces are taken, and after how many nanoseconds the rest of them waits. */
+    private static final int TAKE_EVERY = 6;
+    private static final long ENOUGH = 3_000_000;
+    /** Those being read now, and their pieces that are open. */
+    private static final List<Reading> READING = new ArrayList<>();
+    private static final List<Piece> OPEN = new ArrayList<>();
+    private static long frame;
+    private static long nextTake;
 
     /** Its switch in LunaLib. */
     final String setting;
@@ -119,27 +124,17 @@ final class AnimatedIcon {
     private long startStep = -1;
     private boolean resting = true;
 
-    private AnimatedIcon(String setting, String path, int texture, int width, int height, int[] original, int[][] full, int rest) {
-        this.setting = setting;
-        this.path = path;
+    private AnimatedIcon(Source source, int texture, int width, int height, int[] original, int[] moving, int[][] frames) {
+        this.setting = source.setting;
+        this.path = source.path;
         this.texture = texture;
         this.width = width;
         this.height = height;
         this.original = original;
-        this.loop = full.length + rest;
-
-        int[] changing = new int[original.length];
-        int count = 0;
-        for (int i = 0; i < original.length; i++)
-            for (int[] frame : full)
-                if (frame[i] != original[i]) {
-                    changing[count++] = i;
-                    break;
-                }
-        moving = Arrays.copyOf(changing, count);
-        frames = new int[full.length][count];
-        for (int f = 0; f < full.length; f++)
-            for (int i = 0; i < count; i++) frames[f][i] = full[f][moving[i]];
+        this.moving = moving;
+        this.frames = frames;
+        loop = frames.length + source.rest;
+        int count = moving.length;
         firstRow = count == 0 ? 0 : moving[0] / width;
         rowCount = count == 0 ? 0 : moving[count - 1] / width - firstRow + 1;
         if (upload == null || upload.capacity() < original.length) upload = BufferUtils.createIntBuffer(original.length);
@@ -149,56 +144,116 @@ final class AnimatedIcon {
         for (Object[] item : ITEMS) {
             String id = (String) item[0];
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
-                    "graphics/animated_items_renewed/" + id + ".d.png", item));
+                    "graphics/animated_items_renewed/" + id + ".", item));
         }
         for (Object[] item : AOTD_ITEMS) {
             String id = (String) item[0];
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/items/" + item[1] + ".png", 80, 80,
-                    "graphics/animated_items_renewed/" + id + ".d.png", item));
+                    "graphics/animated_items_renewed/" + id + ".", item));
         }
     }
 
-    /**
-     * Every icon read so far. Called while the game starts, so that opening a campaign does not wait for it; an icon that
-     * was switched off then is read when it is switched on.
-     */
-    static List<AnimatedIcon> all() {
-        long start = System.nanoTime();
-        int before = LOADED.size();
-        int off = 0;
+    /** Called while the game starts: only finds out which pictures are there. Each is read when it first shows. */
+    static void prepare() {
+        int absent = 0;
         for (Source source : SOURCES) {
-            if (source.done) continue;
-            if (!Settings.isOn(source.setting)) {
-                off++;
-                continue;
-            }
-            source.done = true;
             try {
                 String used = source.usedPath();
                 if (used == null) {
                     absent++;
                     continue;
                 }
-                AnimatedIcon icon = source.path.equals(used) ? load(source) : null;
-                if (icon != null) {
-                    icon.makeWritable();
-                    LOADED.add(icon);
-                    PATHS.put(icon.texture, icon.path);
-                }
-                else LOG.info("Animated Items - Renewed: another mod changed the icon of " + source.name + ", it stays as it is");
+                if (source.path.equals(used)) {
+                    PATHS.put(Global.getSettings().getSprite(source.path).getTextureId(), source.path);
+                    WAITING.add(source);
+                } else LOG.info("Animated Items - Renewed: another mod changed the picture of " + source.name + ", it stays as it is");
             } catch (Exception e) {
                 LOG.error("Animated Items - Renewed: " + source.name + " stays still", e);
             }
         }
-        if (firstLoad || LOADED.size() > before) {
-            Pixels.scratch = null;
-            long bytes = 0;
-            for (AnimatedIcon icon : LOADED) bytes += 4L * (icon.original.length + icon.moving.length * (icon.frames.length + 1L));
-            LOG.info("Animated Items - Renewed: " + LOADED.size() + " of " + (SOURCES.size() - absent) + " icons move, " + off
-                    + " switched off, read in " + (System.nanoTime() - start) / 1000000 + " ms, " + bytes / 1000000 + " MB");
-        }
-        firstLoad = false;
+        LOG.info("Animated Items - Renewed: " + WAITING.size() + " of " + (SOURCES.size() - absent) + " pictures can move, each is read when it first shows");
+    }
+
+    /** Every picture read so far. */
+    static List<AnimatedIcon> all() {
         return LOADED;
+    }
+
+    /**
+     * Reads a little more of the pictures that are on the screen and not read yet. Called every screen frame: the game stands
+     * still meanwhile, so it must be over in a few milliseconds.
+     *
+     * Files are opened one a frame, and their pixels taken together every sixth frame. Fast Rendering allows mods to wait for
+     * the graphics card in fewer than 30 of 60 frames, all mods counted together, and refuses the next read after that.
+     *
+     * @param wanted the files on the screen, null for all
+     */
+    static void readSome(Set<String> wanted) {
+        frame++;
+        if (!OPEN.isEmpty() && frame >= nextTake) {
+            nextTake = frame + (takeOpen() ? TAKE_EVERY : 60);
+        } else if (OPEN.size() < TAKE_EVERY - 1) openNext(wanted);
+    }
+
+    private static void openNext(Set<String> wanted) {
+        Reading next = null;
+        for (Reading reading : READING)
+            if (reading.hasMore()) {
+                next = reading;
+                break;
+            }
+        if (next == null)
+            for (Source source : WAITING)
+                if ((wanted == null || wanted.contains(source.path)) && Settings.isOn(source.setting)) {
+                    next = new Reading(source);
+                    READING.add(next);
+                    WAITING.remove(source);
+                    break;
+                }
+        if (next == null) return;
+        try {
+            OPEN.add(new Piece(next, next.nextPiece, next.open()));
+        } catch (Exception e) {
+            giveUp(next, e);
+        }
+    }
+
+    /** False when the graphics card's pixels could not be read. */
+    private static boolean takeOpen() {
+        long start = System.nanoTime();
+        while (!OPEN.isEmpty() && System.nanoTime() - start < ENOUGH) {
+            Piece piece = OPEN.get(0);
+            Reading reading = piece.reading;
+            try {
+                boolean same = reading.take(piece);
+                OPEN.remove(0);
+                Global.getSettings().unloadTexture(piece.file);
+                if (!same) {
+                    LOG.info("Animated Items - Renewed: another mod changed the picture of " + reading.source.name + ", it stays as it is");
+                    READING.remove(reading);
+                } else if (reading.left == 0) {
+                    AnimatedIcon picture = reading.finished();
+                    picture.makeWritable();
+                    LOADED.add(picture);
+                    READING.remove(reading);
+                }
+            } catch (Exception e) {
+                // Refused, perhaps because another mod reads a lot too: try again later.
+                if (++reading.failures == 5) giveUp(reading, e);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void giveUp(Reading reading, Exception e) {
+        LOG.error("Animated Items - Renewed: " + reading.source.name + " stays still", e);
+        READING.remove(reading);
+        for (Piece piece : new ArrayList<>(OPEN))
+            if (piece.reading == reading) {
+                OPEN.remove(piece);
+                Global.getSettings().unloadTexture(piece.file);
+            }
     }
 
     /** Null when the texture is none of these. */
@@ -246,11 +301,10 @@ final class AnimatedIcon {
         final String path;
         final int width;
         final int height;
-        /** VRAM Optimizer leaves files named .d.png alone: compressed, the frames would be damaged. */
+        /** The files it is kept in, without "0.d.png" and so on. VRAM Optimizer leaves files named .d.png alone: compressed, the frames would be damaged. */
         final String sheet;
         final int frames;
         final int rest;
-        boolean done;
 
         Source(String setting, String id, String name, String path, int width, int height, String sheet, Object[] row) {
             this.setting = setting;
@@ -270,30 +324,96 @@ final class AnimatedIcon {
         }
     }
 
-    /** Null when another mod has replaced the picture. */
-    private static AnimatedIcon load(Source source) throws Exception {
-        int count = source.frames;
-        SpriteAPI icon = Global.getSettings().getSprite(source.path);
-        int width = Math.round(icon.getWidth());
-        int height = Math.round(icon.getHeight());
-        if (width != source.width || height != source.height) return null;
+    /** A file opened as a texture, not taken yet. Number 0 is the original with its mask. */
+    private record Piece(Reading reading, int number, String file) {}
 
-        Global.getSettings().loadTexture(source.sheet);
-        SpriteAPI painted = Global.getSettings().getSprite(source.sheet);
-        if (Math.round(painted.getWidth()) != width * COLUMNS) {
-            Global.getSettings().unloadTexture(source.sheet);
-            return null;
+    /** A picture on its way in. Its files are laid out as tools/sheet.py describes. */
+    private static final class Reading {
+        private static final int PIECE_WIDTH = 2048;
+        private static final int PIECE_ROWS = 128;
+
+        final Source source;
+        /** How often the graphics card's pixels could not be read. */
+        int failures;
+        /** The piece to open next, how many there are (known once the first is taken), and how many are not taken yet. */
+        int nextPiece;
+        private int pieces = 1;
+        int left = 1;
+        private int width;
+        private int height;
+        private int[] original;
+        private int[] moving;
+        private int[][] frames;
+
+        Reading(Source source) {
+            this.source = source;
         }
-        Pixels sheet = new Pixels(painted);
-        // Ten rows or as many as it takes; the last cell is the game's own icon, see tools/pack.py.
-        int rows = Math.max(COLUMNS, count / COLUMNS + 1);
-        int[] original = cell(sheet, width, height, rows, rows * COLUMNS - 1);
-        int[][] frames = new int[count][];
-        for (int i = 0; i < count; i++) frames[i] = cell(sheet, width, height, rows, i);
-        Global.getSettings().unloadTexture(source.sheet);
-        // Read after the sheet: both use the same memory.
-        if (!sameIcon(new Pixels(icon).cell(0, 0, width, height), original)) return null;
-        return new AnimatedIcon(source.setting, source.path, icon.getTextureId(), width, height, original, frames, source.rest);
+
+        boolean hasMore() {
+            return nextPiece < pieces;
+        }
+
+        /** The graphics card needs a moment, so a piece is taken in a later screen frame. */
+        String open() throws Exception {
+            String file = source.sheet + nextPiece + ".d.png";
+            Global.getSettings().loadTexture(file);
+            nextPiece++;
+            return file;
+        }
+
+        /** False when another mod has replaced the picture. */
+        boolean take(Piece piece) {
+            SpriteAPI painted = Global.getSettings().getSprite(piece.file);
+            if (piece.number == 0) {
+                if (!takeOriginal(painted)) return false;
+                pieces = 1 + (moving.length + perPiece() - 1) / perPiece();
+                left = pieces;
+            } else takePixels(painted, (piece.number - 1) * perPiece());
+            left--;
+            return true;
+        }
+
+        AnimatedIcon finished() {
+            int texture = Global.getSettings().getSprite(source.path).getTextureId();
+            return new AnimatedIcon(source, texture, width, height, original, moving, frames);
+        }
+
+        /** How many changing pixels one piece holds. */
+        private int perPiece() {
+            return PIECE_WIDTH / source.frames * PIECE_ROWS;
+        }
+
+        private boolean takeOriginal(SpriteAPI painted) {
+            SpriteAPI shown = Global.getSettings().getSprite(source.path);
+            width = Math.round(shown.getWidth());
+            height = Math.round(shown.getHeight());
+            if (Math.round(painted.getWidth()) != 2 * width || Math.round(painted.getHeight()) != height) return false;
+            Pixels head = new Pixels(painted);
+            original = head.cell(0, 0, width, height);
+            moving = whitePixels(head.cell(width, 0, width, height));
+            frames = new int[source.frames][moving.length];
+            // Read after the other: both use the same memory.
+            return samePicture(new Pixels(shown).cell(0, 0, width, height), original);
+        }
+
+        private void takePixels(SpriteAPI painted, int first) {
+            int count = Math.min(perPiece(), moving.length - first);
+            int columns = PIECE_WIDTH / source.frames;
+            int rows = (count + columns - 1) / columns;
+            if (Math.round(painted.getWidth()) != PIECE_WIDTH || Math.round(painted.getHeight()) != rows)
+                throw new IllegalStateException("A file of " + source.name + " does not fit its picture");
+            Pixels pixels = new Pixels(painted);
+            // Textures hold the bottom row first.
+            for (int i = 0; i < count; i++)
+                pixels.intoFrames(i / rows * source.frames, rows - 1 - i % rows, frames, first + i);
+        }
+    }
+
+    private static int[] whitePixels(int[] mask) {
+        int[] found = new int[mask.length];
+        int count = 0;
+        for (int i = 0; i < mask.length; i++) if ((mask[i] & 0xFF) > 127) found[count++] = i;
+        return Arrays.copyOf(found, count);
     }
 
     private static String iconOf(String id) {
@@ -303,13 +423,8 @@ final class AnimatedIcon {
         return good == null ? null : good.getIconName();
     }
 
-    /** Textures hold the picture bottom row first, so the sheet's first row of cells is the highest one. */
-    private static int[] cell(Pixels sheet, int width, int height, int rows, int index) {
-        return sheet.cell(index % COLUMNS * width, (rows - index / COLUMNS - 1) * height, width, height);
-    }
-
-    /** Allows for small differences: some setups compress textures. */
-    private static boolean sameIcon(int[] a, int[] b) {
+    /** Allows for small differences: VRAM Optimizer compresses textures, which changes the Shrouded Mantle by 30 a pixel, others up to 22. */
+    private static boolean samePicture(int[] a, int[] b) {
         long difference = 0;
         for (int i = 0; i < a.length; i++) {
             int alphaA = a[i] >>> 24;
@@ -318,7 +433,7 @@ final class AnimatedIcon {
             for (int shift = 0; shift < 24; shift += 8)
                 difference += Math.abs((a[i] >> shift & 0xFF) * alphaA - (b[i] >> shift & 0xFF) * alphaB) / 255;
         }
-        return difference < 24L * a.length;
+        return difference < 40L * a.length;
     }
 
     /** Always moving. */
@@ -361,7 +476,7 @@ final class AnimatedIcon {
 
     /** A texture's pixels, copied back from the graphics card (mods may not read files themselves). Valid until the next one. */
     private static final class Pixels {
-        /** One piece of memory for all reads, only while loading. */
+        /** One piece of memory for all reads. */
         private static ByteBuffer scratch;
         private final int width;
         private final IntBuffer data;
@@ -377,6 +492,12 @@ final class AnimatedIcon {
             GL11.glGetTexImage(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, scratch);
             data = scratch.asIntBuffer();
             GL11.glPopAttrib();
+        }
+
+        /** One pixel's colour in every frame lies side by side in a row. */
+        void intoFrames(int x, int y, int[][] frames, int pixel) {
+            int at = y * width + x;
+            for (int f = 0; f < frames.length; f++) frames[f][pixel] = data.get(at + f);
         }
 
         int[] cell(int x, int y, int cellWidth, int cellHeight) {

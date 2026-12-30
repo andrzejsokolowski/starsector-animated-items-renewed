@@ -23,20 +23,21 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
 ## How it works
 
 - `tools/*.py` paint 72 or 96 frames of 80x80 per item over the game's icon (24 frames a second, seamless loops) into
-  `build/frames`; `tools/pack.py [ids]` packs them as sheets, ten 80x80 cells a row, at least ten rows, in `graphics/animated_items_renewed`. The last cell of a
-  sheet is the game's own icon.
-- `AnimatedIcon` loads each sheet as a texture, copies its pixels back (mods may not read files), then unloads it:
-  once, while the game starts (`onApplicationLoad`). A picture switched off then is read when it is switched on.
+  `build/frames`; `tools/pack.py [ids]` packs them into small files in `graphics/animated_items_renewed`: the game's own icon,
+  a mask of the changing pixels, and only those pixels (`tools/sheet.py`, the same file as in Colony Sprites Animated).
+- `AnimatedIcon` loads the files as textures, copies their pixels back (mods may not read files), then unloads them. Each icon is read when it
+  first shows, one piece a screen frame, taken together every sixth frame: Fast Rendering refuses reads once 30 of 60 frames wait for the graphics
+  card, all mods together (ExcessiveSynchronizationException). The reasons are in the `AGENTS.md` of Colony Sprites Animated. `Hover.look()` stops after 1 ms a frame.
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
   frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
 - LunaLib tabs Items and AoTD Items: one switch per id, `aci_item_<id>`, on by default. The build checks that
   every animation has its switch in `LunaSettings.csv`.
-- Only the icons on the screen get new frames: `Hover.onScreen()` searches the screen parts 6 times a second (up to 8 ms with a building menu open), also
+- Only the icons on the screen get new frames: `Hover.look()` searches the screen parts 6 times a second, also
   the plugins of mods' own panels for fields that hold a picture (Building Menu Overhaul, AoTD, Ashlib). Writing all of them all the time halved the FPS (1.2.0,
   2026-12-30). A new kind of screen: paint every icon that is not found bright pink in a test game; pink on the screen means the search misses it.
-- VRAM Optimizer (BC7 textures): writes into compressed textures are refused or slow (4 FPS), so `makeWritable` turns the few icons back into plain pixels, while
-  the game starts and again when a campaign opens. The sheets are named `.d.png`, which it skips (since its 1.0.50): compressed frames would be damaged.
+- VRAM Optimizer (BC7 textures): writes into compressed textures are refused or slow (4 FPS), so `makeWritable` turns the few icons back into plain pixels, once
+  read and again when a campaign opens. The sheets are named `.d.png`, which it skips (since its 1.0.50): compressed frames would be damaged.
 - LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
   for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the
   Codex is on its own layer (`getOverlayPanelForCodex`); pop-ups, buttons and tables hold parts that are not among
