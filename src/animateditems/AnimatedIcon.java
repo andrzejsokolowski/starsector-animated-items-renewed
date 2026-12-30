@@ -8,10 +8,14 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.apache.log4j.Logger;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+import org.lwjgl.opengl.GL13;
 
 /** One item icon: its frames in memory and the game texture they go into. */
 final class AnimatedIcon {
@@ -86,6 +90,8 @@ final class AnimatedIcon {
     private static final List<Source> SOURCES = new ArrayList<>();
     /** Read once per game start: textures live as long as the game does. */
     private static final List<AnimatedIcon> LOADED = new ArrayList<>();
+    /** The file of each, by the texture the game keeps it in. */
+    private static final Map<Integer, String> PATHS = new HashMap<>();
     private static boolean firstLoad = true;
     /** Icons whose mod is not there. */
     private static int absent;
@@ -143,12 +149,12 @@ final class AnimatedIcon {
         for (Object[] item : ITEMS) {
             String id = (String) item[0];
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/cargo/" + item[1] + ".png", 80, 80,
-                    "graphics/animated_items_renewed/" + id + ".png", item));
+                    "graphics/animated_items_renewed/" + id + ".d.png", item));
         }
         for (Object[] item : AOTD_ITEMS) {
             String id = (String) item[0];
             SOURCES.add(new Source("aci_item_" + id, id, id, "graphics/icons/items/" + item[1] + ".png", 80, 80,
-                    "graphics/animated_items_renewed/" + id + ".png", item));
+                    "graphics/animated_items_renewed/" + id + ".d.png", item));
         }
     }
 
@@ -174,7 +180,11 @@ final class AnimatedIcon {
                     continue;
                 }
                 AnimatedIcon icon = source.path.equals(used) ? load(source) : null;
-                if (icon != null) LOADED.add(icon);
+                if (icon != null) {
+                    icon.makeWritable();
+                    LOADED.add(icon);
+                    PATHS.put(icon.texture, icon.path);
+                }
                 else LOG.info("Animated Items - Renewed: another mod changed the icon of " + source.name + ", it stays as it is");
             } catch (Exception e) {
                 LOG.error("Animated Items - Renewed: " + source.name + " stays still", e);
@@ -191,6 +201,43 @@ final class AnimatedIcon {
         return LOADED;
     }
 
+    /** Null when the texture is none of these. */
+    static String pathOf(int texture) {
+        return PATHS.get(texture);
+    }
+
+    /** Once more when a campaign opens: a mod may have compressed the icons after this one had read them. */
+    static void makeAllWritable() {
+        for (AnimatedIcon icon : LOADED) icon.makeWritable();
+    }
+
+    /**
+     * VRAM Optimizer keeps textures compressed. New frames cannot go into those: many writes are refused, the others take
+     * so long that the game drops to a few frames a second. So these few icons go back to plain pixels.
+     */
+    private void makeWritable() {
+        GL11.glPushAttrib(GL11.GL_TEXTURE_BIT);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        if (GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL13.GL_TEXTURE_COMPRESSED) != 0) {
+            int fullWidth = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
+            int fullHeight = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+            // The texture may be larger than the picture: only its lower left corner is used.
+            IntBuffer pixels = BufferUtils.createIntBuffer(fullWidth * fullHeight);
+            for (int y = 0; y < height; y++) {
+                pixels.position(y * fullWidth);
+                pixels.put(original, y * width, width);
+            }
+            pixels.rewind();
+            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
+            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, fullWidth, fullHeight, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+            // The smaller copies are still compressed: do not use them.
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            resting = true;
+        }
+        GL11.glPopAttrib();
+    }
+
     /** One row of the tables above. */
     private static final class Source {
         final String setting;
@@ -199,6 +246,7 @@ final class AnimatedIcon {
         final String path;
         final int width;
         final int height;
+        /** VRAM Optimizer leaves files named .d.png alone: compressed, the frames would be damaged. */
         final String sheet;
         final int frames;
         final int rest;

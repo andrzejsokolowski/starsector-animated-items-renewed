@@ -32,6 +32,11 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   about 0.07 ms a step.
 - LunaLib tabs Items and AoTD Items: one switch per id, `aci_item_<id>`, on by default. The build checks that
   every animation has its switch in `LunaSettings.csv`.
+- Only the icons on the screen get new frames: `Hover.onScreen()` searches the screen parts 6 times a second (up to 8 ms with a building menu open), also
+  the plugins of mods' own panels for fields that hold a picture (Building Menu Overhaul, AoTD, Ashlib). Writing all of them all the time halved the FPS (1.2.0,
+  2026-12-30). A new kind of screen: paint every icon that is not found bright pink in a test game; pink on the screen means the search misses it.
+- VRAM Optimizer (BC7 textures): writes into compressed textures are refused or slow (4 FPS), so `makeWritable` turns the few icons back into plain pixels, while
+  the game starts and again when a campaign opens. The sheets are named `.d.png`, which it skips (since its 1.0.50): compressed frames would be damaged.
 - LunaLib setting `aci_onlyOnHover` (`Settings`, `LunaBridge`; LunaLib is optional). `Hover` searches the screen parts
   for the icon under the mouse, at most 0.5 ms, 24 times a second, only with the setting on. What it has to know: the
   Codex is on its own layer (`getOverlayPanelForCodex`); pop-ups, buttons and tables hold parts that are not among

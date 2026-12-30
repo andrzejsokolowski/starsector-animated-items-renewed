@@ -6,7 +6,7 @@ import re,subprocess,sys
 from PIL import Image
 src=open('src/animateditems/AnimatedIcon.java',encoding='utf-8').read(); R=re.findall(r'\{"(\w+)", "(\w+)", (\d+)(?:, (\d+))?\}',src); print(len(R))
 def cells(i,n):
-    im=Image.open('graphics/animated_items_renewed/%s.png'%i).convert('RGBA'); return [im.crop((k%10*80,k//10*80,k%10*80+80,k//10*80+80)) for k in range(n)]
+    im=Image.open('graphics/animated_items_renewed/%s.d.png'%i).convert('RGBA'); return [im.crop((k%10*80,k//10*80,k%10*80+80,k//10*80+80)) for k in range(n)]
 A=[(cells(i,int(n)),int(r or 0)) for i,f,n,r in R]; cols=8; rows=-(-len(A)//cols); P=96; w,h=cols*P+16,rows*P+16
 def frame(t):
     im=Image.new('RGBA',(w,h),(10,18,26,255))

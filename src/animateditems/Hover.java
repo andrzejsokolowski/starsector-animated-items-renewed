@@ -4,6 +4,8 @@ import com.fs.graphics.util.Fader;
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CargoStackAPI;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
+import com.fs.starfarer.api.graphics.SpriteAPI;
+import com.fs.starfarer.api.ui.CustomPanelAPI;
 import com.fs.starfarer.api.ui.IconGroupAPI;
 import com.fs.starfarer.api.ui.PositionAPI;
 import com.fs.starfarer.api.ui.ScrollPanelAPI;
@@ -23,7 +25,7 @@ import java.util.Set;
 import org.apache.log4j.Logger;
 
 /**
- * Which icon files are under the mouse: a stack in any cargo grid, the items of the building card the mouse
+ * Which icon files are on the screen, or under the mouse: a stack in any cargo grid, the items of the building card the mouse
  * is on, the item of the list row the mouse is on (Codex, colony list, item picker), or a picture.
  */
 final class Hover {
@@ -40,30 +42,62 @@ final class Hover {
     private static final Map<Class<?>, Object> FADERS = new HashMap<>();
     private static final Map<Class<?>, Object> PICTURES = new HashMap<>();
     private static final Map<Class<?>, Boolean> POPUPS = new HashMap<>();
+    /** Per class of a mod's panel: its fields that hold a picture (as java.lang.reflect.Field). */
+    private static final Map<Class<?>, List<Object>> SPRITES = new HashMap<>();
 
     private static MethodHandle getMethod;
     private static MethodHandle invoke;
     private static MethodHandle accessible;
+    private static MethodHandle getFields;
+    private static MethodHandle fieldType;
+    private static MethodHandle fieldAccessible;
+    private static MethodHandle fieldValue;
     private static boolean failed;
 
     private Hover() {}
 
-    /** Null when the screen cannot be read: then every icon moves. */
+    /** Where to look: at the mouse, or in a rectangle (the screen, inside a list the part of it that shows). */
+    private record Look(boolean mouse, float left, float bottom, float right, float top) {
+
+        boolean at(PositionAPI p) {
+            if (p == null) return false;
+            return right >= p.getX() && left < p.getX() + p.getWidth() && top >= p.getY() && bottom < p.getY() + p.getHeight();
+        }
+
+        Look inside(PositionAPI p) {
+            if (mouse || p == null) return this;
+            return new Look(false, Math.max(left, p.getX()), Math.max(bottom, p.getY()),
+                    Math.min(right, p.getX() + p.getWidth()), Math.min(top, p.getY() + p.getHeight()));
+        }
+    }
+
+    /** Under the mouse. Null when the screen cannot be read: then every icon moves. */
     static Set<String> icons() {
+        float x = Global.getSettings().getMouseX();
+        float y = Global.getSettings().getMouseY();
+        return find(new Look(true, x, y, x, y));
+    }
+
+    /** Anywhere on the screen. Null when the screen cannot be read. */
+    static Set<String> onScreen() {
+        return find(new Look(false, 0f, 0f, Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight()));
+    }
+
+    private static Set<String> find(Look look) {
         if (failed) return null;
         try {
             Set<String> found = new HashSet<>();
             Object state = AppDriver.getInstance().getCurrentState();
             if (state == null) return found;
             // The Codex opens on a layer of its own, above everything else.
-            UIPanelAPI top = panel(state, "getOverlayPanelForCodex");
-            if (top == null || top.getChildrenCopy2().isEmpty()) top = panel(state, "getScreenPanel");
-            if (top != null)
-                visit(top, Global.getSettings().getMouseX(), Global.getSettings().getMouseY(), true, false, found);
+            UIPanelAPI codex = panel(state, "getOverlayPanelForCodex");
+            boolean open = codex != null && !codex.getChildrenCopy2().isEmpty();
+            if (open) visit(codex, look, true, false, found);
+            if (!open || !look.mouse) visit(panel(state, "getScreenPanel"), look, true, false, found);
             return found;
         } catch (Throwable t) {
             failed = true;
-            LOG.error("Animated Items - Renewed: cannot tell which icon the mouse is on, so all of them move", t);
+            LOG.error("Animated Items - Renewed: cannot tell which icons are on the screen, so all of them move", t);
             return null;
         }
     }
@@ -72,10 +106,10 @@ final class Hover {
      * One screen part and what is in it. Parts may stick out of what holds them (the first building card
      * does), so only scrolling lists, which cut off their contents, are skipped when the mouse is elsewhere.
      *
-     * @param onHolder the mouse is on the part that holds this one
+     * @param onHolder what is looked at (the mouse, the screen) is on the part that holds this one
      * @param inRow the mouse is on the list row this part is in: anywhere in the row counts
      */
-    private static void visit(Object part, float x, float y, boolean onHolder, boolean inRow, Set<String> found)
+    private static void visit(Object part, Look look, boolean onHolder, boolean inRow, Set<String> found)
             throws Throwable {
         if (!(part instanceof UIComponentAPI)) return;
         UIComponentAPI component = (UIComponentAPI) part;
@@ -88,9 +122,9 @@ final class Hover {
             return;
         }
         // A pop-up lies over everything drawn before it.
-        if (isPopup(part.getClass())) found.clear();
+        if (look.mouse && isPopup(part.getClass())) found.clear();
         PositionAPI position = component.getPosition();
-        boolean on = inRow || contains(position, x, y);
+        boolean on = inRow || look.at(position);
         if (!on && (part instanceof ScrollPanelAPI || part instanceof CargoStackView)) return;
 
         if (part instanceof CargoStackView) {
@@ -105,11 +139,13 @@ final class Hover {
         if (on) {
             String picture = pictureFile(part);
             if (picture != null) found.add(picture);
+            if (part instanceof CustomPanelAPI) heldPictures(((CustomPanelAPI) part).getPlugin(), found);
         }
+        Look within = part instanceof ScrollPanelAPI ? look.inside(position) : look;
         float height = position == null ? 0f : position.getHeight();
-        boolean row = inRow || on && height >= 1f && height <= ROW_HEIGHT;
+        boolean row = look.mouse && (inRow || on && height >= 1f && height <= ROW_HEIGHT);
         if (part instanceof UIPanelAPI)
-            for (UIComponentAPI child : ((UIPanelAPI) part).getChildrenCopy2()) visit(child, x, y, on, row, found);
+            for (UIComponentAPI child : ((UIPanelAPI) part).getChildrenCopy2()) visit(child, within, on, row, found);
         for (Object method : hiddenParts(part.getClass())) {
             Object held;
             try {
@@ -117,8 +153,8 @@ final class Hover {
             } catch (ReflectiveOperationException notReady) {
                 continue; // Some parts fail when asked before they are filled: nothing to see there yet.
             }
-            if (held instanceof List) for (Object one : (List<?>) held) visit(one, x, y, on, row, found);
-            else visit(held, x, y, on, row, found);
+            if (held instanceof List) for (Object one : (List<?>) held) visit(one, within, on, row, found);
+            else visit(held, within, on, row, found);
         }
     }
 
@@ -130,6 +166,27 @@ final class Hover {
         if (getSpriteName == null) return null;
         Object name = invoke.invoke(getSpriteName, part, new Object[0]);
         return name instanceof String ? (String) name : null;
+    }
+
+    /** Panels that mods draw themselves (building menus, research trees) keep the picture in a field of their plugin. */
+    private static void heldPictures(Object plugin, Set<String> found) throws Throwable {
+        if (plugin == null) return;
+        List<Object> fields = SPRITES.get(plugin.getClass());
+        if (fields == null) {
+            fields = new ArrayList<>();
+            for (Class<?> type = plugin.getClass(); type != null && type != Object.class; type = type.getSuperclass())
+                for (Object field : (Object[]) getFields.invoke(type))
+                    if (SpriteAPI.class.isAssignableFrom((Class<?>) fieldType.invoke(field))) {
+                        fieldAccessible.invoke(field, true);
+                        fields.add(field);
+                    }
+            SPRITES.put(plugin.getClass(), fields);
+        }
+        for (Object field : fields) {
+            SpriteAPI sprite = (SpriteAPI) fieldValue.invoke(field, plugin);
+            String path = sprite == null ? null : AnimatedIcon.pathOf(sprite.getTextureId());
+            if (path != null) found.add(path);
+        }
     }
 
     /** The page behind the open one (the market's cargo behind the colony page) stays in place, faded out. */
@@ -172,11 +229,6 @@ final class Hover {
         }
     }
 
-    private static boolean contains(PositionAPI p, float x, float y) {
-        if (p == null) return false;
-        return x >= p.getX() && x < p.getX() + p.getWidth() && y >= p.getY() && y < p.getY() + p.getHeight();
-    }
-
     /** These methods return a class whose name changes with game updates, so they are called by name. */
     private static UIPanelAPI panel(Object state, String name) throws Throwable {
         if (getMethod == null) {
@@ -188,6 +240,11 @@ final class Hover {
                     MethodType.methodType(void.class, boolean.class));
             getMethod = lookup.findVirtual(Class.class, "getMethod",
                     MethodType.methodType(method, String.class, Class[].class));
+            Class<?> field = Class.forName("java.lang.reflect.Field", false, Class.class.getClassLoader());
+            getFields = lookup.findVirtual(Class.class, "getDeclaredFields", MethodType.methodType(field.arrayType()));
+            fieldType = lookup.findVirtual(field, "getType", MethodType.methodType(Class.class));
+            fieldAccessible = lookup.findVirtual(field, "setAccessible", MethodType.methodType(void.class, boolean.class));
+            fieldValue = lookup.findVirtual(field, "get", MethodType.methodType(Object.class, Object.class));
         }
         Object method = getMethod.invoke(state.getClass(), name, new Class<?>[0]);
         return (UIPanelAPI) invoke.invoke(method, state, new Object[0]);

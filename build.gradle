@@ -135,7 +135,7 @@ tasks.register('checkReleaseFiles') {
         // Every item in AnimatedIcon.java needs its sheet, and every sheet its item.
         def table = file('src/animateditems/AnimatedIcon.java').getText('UTF-8')
         def items = (table =~ /\{"([a-z0-9_]+)", "[a-z0-9_]+", \d+(?:, \d+)?\}/).collect { it[1] }.sort()
-        def sheets = fileTree('graphics/animated_items_renewed').files.collect { it.name - '.png' }.sort()
+        def sheets = fileTree('graphics/animated_items_renewed').files.collect { it.name - '.d.png' }.sort()
         if (items.isEmpty() || items != sheets) problems << "Items ${items} and sheets ${sheets} differ"
         // Every animation has its switch in LunaLib, and every switch its animation.
         def wanted = items.collect { 'aci_item_' + it }.unique().sort()

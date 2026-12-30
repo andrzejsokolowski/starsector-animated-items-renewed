@@ -16,4 +16,4 @@ for item,icon in ITEMS.items():
     rows=max(10,-(-(len(a)+1)//10)); s=np.zeros((rows*80,800,4),'uint8')
     for i,f in enumerate(a): s[i//10*80:i//10*80+80,i%10*80:i%10*80+80]=f
     s[-80:,720:]=np.asarray(Image.open(ICONS+icon+'.png').convert('RGBA'))
-    p=f'{ROOT}/graphics/animated_items_renewed/{item}.png'; Image.fromarray(s).save(p,optimize=True); print(item,len(a),os.path.getsize(p)//1024,'KB')
+    p=f'{ROOT}/graphics/animated_items_renewed/{item}.d.png'; Image.fromarray(s).save(p,optimize=True); print(item,len(a),os.path.getsize(p)//1024,'KB')

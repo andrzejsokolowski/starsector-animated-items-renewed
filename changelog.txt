@@ -1,3 +1,8 @@
+Version 1.2.1 (2026-12-30)
+- Better FPS: only the icons on the screen are updated now, not all of them all the time, and none while nothing shows them.
+- Works with VRAM Optimizer: the FPS no longer drops to a few frames a second, and all icons move. The icons this mod moves stay uncompressed.
+- "Only animate on hover" also works on icons in screens that other mods add.
+
 Version 1.2.0 (2026-12-29)
 - 16 items of the AoTD mods (Vaults of Knowledge, Theory of Toolbox) move too, when those mods are installed. They have their own LunaLib tab "AoTD Items".
 - The colony buildings (Refining, Aquaculture, Light Industry, High Command) moved to their own mod, Colony Sprites Animated, where every building of the base game moves. This mod only moves items now.

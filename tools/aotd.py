@@ -171,7 +171,7 @@ def main(names):
         near=(np.abs(out.astype(int)-src).max((0,3))<=3); out[:,near]=src[near]                    # changes nobody can see cost memory
         rows=max(10,-(-(N+1)//10)); sh=np.zeros((rows*80,800,4),'uint8')
         for i,a in enumerate(out): sh[i//10*80:i//10*80+80,i%10*80:i%10*80+80]=a
-        sh[-80:,720:]=src; Image.fromarray(sh).save(f'{ROOT}/graphics/animated_items_renewed/{n}.png',optimize=True)
+        sh[-80:,720:]=src; Image.fromarray(sh).save(f'{ROOT}/graphics/animated_items_renewed/{n}.d.png',optimize=True)
         show=lambda a:(lambda bg:(bg.alpha_composite(Image.fromarray(a)),bg.resize((480,480),0).convert('RGB'))[1])(Image.new('RGBA',(80,80),(8,24,34,255)))
         v=Image.new('RGB',(1920,480))
         for i,a in enumerate([src,out[N//10],out[N*3//8],out[N*7//10]]): v.paste(show(a),(480*i,0))
