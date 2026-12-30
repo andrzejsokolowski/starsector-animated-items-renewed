@@ -1,3 +1,7 @@
+Version 1.3.1 (2026-12-30)
+- The search for icons on the screen takes at most 0.3 ms of a frame (it was 1 ms), and skips what is scrolled out of view.
+- Less work on the map with no window open.
+
 Version 1.3.0 (2026-12-30)
 - The game starts faster: each icon is now read when it first shows, not all of them at the start. It stands still for a moment the first time.
 - Uses much less memory: only the icons you have seen take any.

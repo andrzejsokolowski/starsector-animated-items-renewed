@@ -2,7 +2,9 @@ package animateditems;
 
 import com.fs.graphics.util.Fader;
 import com.fs.starfarer.api.Global;
+import com.fs.starfarer.api.campaign.CampaignUIAPI;
 import com.fs.starfarer.api.campaign.CargoStackAPI;
+import com.fs.starfarer.api.campaign.SectorAPI;
 import com.fs.starfarer.api.campaign.SpecialItemSpecAPI;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.ui.CustomPanelAPI;
@@ -57,10 +59,14 @@ final class Hover {
     private static boolean failed;
 
     /** Nanoseconds a search may take of one screen frame. */
-    private static final long ENOUGH = 1_000_000;
+    private static final long ENOUGH = 300_000;
     /** Nanoseconds from the start of one search to the next. */
     private static final long SCREEN_PAUSE = 160_000_000;
+    /** The same with no window open: only mods that put something on the map itself could show a picture there. */
+    private static final long NOTHING_OPEN_PAUSE = 1_000_000_000;
     private static final long MOUSE_PAUSE = 40_000_000;
+    /** How far a part may be outside the visible part of its list and still have something in there that sticks out into it. */
+    private static final float MARGIN = 300f;
 
     /** The search that is going on: parts still to look at, and what those looked at hold inside. */
     private static final Deque<Part> TO_VISIT = new ArrayDeque<>();
@@ -76,16 +82,23 @@ final class Hover {
     private Hover() {}
 
     /** Where to look: at the mouse, or in a rectangle (the screen, inside a list the part of it that shows). */
-    private record Look(boolean mouse, float left, float bottom, float right, float top) {
+    private record Look(boolean mouse, boolean list, float left, float bottom, float right, float top) {
 
         boolean at(PositionAPI p) {
             if (p == null) return false;
             return right >= p.getX() && left < p.getX() + p.getWidth() && top >= p.getY() && bottom < p.getY() + p.getHeight();
         }
 
+        /** Scrolled out of view, with everything it holds. */
+        boolean farFrom(PositionAPI p) {
+            if (!list || p == null || p.getWidth() <= 0f || p.getHeight() <= 0f) return false;
+            return right + MARGIN < p.getX() || left - MARGIN > p.getX() + p.getWidth()
+                    || top + MARGIN < p.getY() || bottom - MARGIN > p.getY() + p.getHeight();
+        }
+
         Look inside(PositionAPI p) {
             if (mouse || p == null) return this;
-            return new Look(false, Math.max(left, p.getX()), Math.max(bottom, p.getY()),
+            return new Look(false, true, Math.max(left, p.getX()), Math.max(bottom, p.getY()),
                     Math.min(right, p.getX() + p.getWidth()), Math.min(top, p.getY() + p.getHeight()));
         }
     }
@@ -114,7 +127,8 @@ final class Hover {
         }
         try {
             if (finding == null) {
-                if (now - lastSearch < (mouse ? MOUSE_PAUSE : SCREEN_PAUSE)) return seen;
+                long pause = mouse ? MOUSE_PAUSE : SCREEN_PAUSE;
+                if (now - lastSearch < pause || now - lastSearch < NOTHING_OPEN_PAUSE && nothingOpen()) return seen;
                 lastSearch = now;
                 begin(mouse);
             }
@@ -144,6 +158,16 @@ final class Hover {
         return seen;
     }
 
+    /** Only the map: no window, dialog, menu or Codex. */
+    private static boolean nothingOpen() throws Throwable {
+        SectorAPI sector = Global.getSector();
+        CampaignUIAPI ui = sector == null ? null : sector.getCampaignUI();
+        if (ui == null || ui.isShowingDialog() || ui.isShowingMenu() || ui.getCurrentCoreTab() != null) return false;
+        Object state = AppDriver.getInstance().getCurrentState();
+        UIPanelAPI codex = state == null ? null : panel(state, "getOverlayPanelForCodex");
+        return codex == null || codex.getChildrenCopy2().isEmpty();
+    }
+
     private static void begin(boolean mouse) throws Throwable {
         finding = new HashSet<>();
         VISITED.clear();
@@ -151,8 +175,8 @@ final class Hover {
         if (state == null) return;
         float x = Global.getSettings().getMouseX();
         float y = Global.getSettings().getMouseY();
-        Look look = mouse ? new Look(true, x, y, x, y)
-                : new Look(false, 0f, 0f, Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight());
+        Look look = mouse ? new Look(true, false, x, y, x, y)
+                : new Look(false, false, 0f, 0f, Global.getSettings().getScreenWidth(), Global.getSettings().getScreenHeight());
         // The Codex opens on a layer of its own, above everything else.
         UIPanelAPI codex = panel(state, "getOverlayPanelForCodex");
         boolean open = codex != null && !codex.getChildrenCopy2().isEmpty();
@@ -186,6 +210,7 @@ final class Hover {
             VISITED.clear();
         }
         PositionAPI position = component.getPosition();
+        if (look.farFrom(position)) return;
         boolean on = inRow || look.at(position);
         if (!on && (part instanceof ScrollPanelAPI || part instanceof CargoStackView)) return;
 

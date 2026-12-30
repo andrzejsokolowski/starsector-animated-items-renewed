@@ -27,13 +27,14 @@ the Pristine Nanoforge. Fullerene Spool and Pristine Nanoforge are approved: do 
   a mask of the changing pixels, and only those pixels (`tools/sheet.py`, the same file as in Colony Sprites Animated).
 - `AnimatedIcon` loads the files as textures, copies their pixels back (mods may not read files), then unloads them. Each icon is read when it
   first shows, one piece a screen frame, taken together every sixth frame: Fast Rendering refuses reads once 30 of 60 frames wait for the graphics
-  card, all mods together (ExcessiveSynchronizationException). The reasons are in the `AGENTS.md` of Colony Sprites Animated. `Hover.look()` stops after 1 ms a frame.
+  card, all mods together (ExcessiveSynchronizationException). The reasons are in the `AGENTS.md` of Colony Sprites Animated. `Hover.look()` stops after 0.3 ms a frame
+  (1.3.1, was 1 ms) and skips parts of a list more than 300 outside its visible part (`Look.farFrom`).
 - `IconPlayer`, a transient campaign UI listener (runs in every dialog, the Codex and while paused), puts the next
   frame into the game's icon texture with glTexSubImage2D. Everything that draws the icon moves with it. The first 14 cost
   about 0.07 ms a step.
 - LunaLib tabs Items and AoTD Items: one switch per id, `aci_item_<id>`, on by default. The build checks that
   every animation has its switch in `LunaSettings.csv`.
-- Only the icons on the screen get new frames: `Hover.look()` searches the screen parts 6 times a second, also
+- Only the icons on the screen get new frames: `Hover.look()` searches the screen parts 6 times a second (once a second with no window open, `nothingOpen`), also
   the plugins of mods' own panels for fields that hold a picture (Building Menu Overhaul, AoTD, Ashlib). Writing all of them all the time halved the FPS (1.2.0,
   2026-12-30). A new kind of screen: paint every icon that is not found bright pink in a test game; pink on the screen means the search misses it.
 - VRAM Optimizer (BC7 textures): writes into compressed textures are refused or slow (4 FPS), so `makeWritable` turns the few icons back into plain pixels, once

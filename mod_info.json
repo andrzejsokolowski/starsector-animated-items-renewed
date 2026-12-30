@@ -3,7 +3,7 @@
   "name": "Animated Items - Renewed",
   "author": "Oddisz",
   "utility": "true",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "37 item icons of the base game and 16 of the AoTD mods really move. Optional LunaLib settings: switch off single animations, only animate on hover.",
   "gameVersion": "0.98.5a-RC10",
   "jars": ["jars/AnimatedItems.jar"],
